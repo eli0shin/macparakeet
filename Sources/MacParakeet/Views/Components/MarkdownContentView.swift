@@ -2,19 +2,21 @@ import SwiftUI
 import AppKit
 
 /// Block-level element parsed from a markdown string.
-private enum MarkdownBlock {
+enum MarkdownBlock: Equatable {
     case heading(level: Int, content: String)
     case paragraph(content: String)
     case unorderedList(items: [String])
     case orderedList(items: [String])
     case codeBlock(language: String?, code: String)
     case blockquote(content: String)
+    case table(header: [String], alignments: [NSTextAlignment], rows: [[String]])
     case thematicBreak
 }
 
 /// Renders markdown in a single NSTextView for full text selection and drag support.
 /// Inline formatting (bold, italic, code, links, strikethrough) is handled within each block
-/// via NSAttributedString markdown parsing.
+/// via NSAttributedString markdown parsing. GitHub-flavored tables render as `NSTextTable`
+/// blocks inside the same text view, so they stay selectable with the surrounding text.
 struct MarkdownContentView: NSViewRepresentable {
     let content: String
     let baseFont: Font
@@ -68,13 +70,15 @@ struct MarkdownContentView: NSViewRepresentable {
     }
 
     private func updateContent(_ wrapper: SelfSizingTextView) {
-        let blocks = Self.parse(content)
-        let attributed = buildAttributedString(blocks: blocks)
-        wrapper.textView.textStorage?.setAttributedString(attributed)
+        wrapper.textView.textStorage?.setAttributedString(attributedContent())
         wrapper.invalidateIntrinsicContentSize()
     }
 
     // MARK: - Attributed String Building
+
+    func attributedContent() -> NSAttributedString {
+        buildAttributedString(blocks: Self.parse(content))
+    }
 
     private func buildAttributedString(blocks: [MarkdownBlock]) -> NSAttributedString {
         let result = NSMutableAttributedString()
@@ -222,6 +226,16 @@ struct MarkdownContentView: NSViewRepresentable {
                 result.append(bar)
                 result.append(NSAttributedString(string: "\n"))
 
+            case let .table(header, alignments, rows):
+                result.append(tableAttributedString(
+                    header: header,
+                    alignments: alignments,
+                    rows: rows,
+                    bodyFont: bodyFont,
+                    textColor: textColor,
+                    borderColor: tertiaryColor.withAlphaComponent(0.35)
+                ))
+
             case .thematicBreak:
                 let hrStyle = NSMutableParagraphStyle()
                 hrStyle.paragraphSpacing = 10
@@ -235,11 +249,72 @@ struct MarkdownContentView: NSViewRepresentable {
             }
         }
 
-        // Trim trailing newline
-        if result.length > 0, result.string.hasSuffix("\n") {
+        // Trim trailing newline. A trailing table keeps it: the newline terminates
+        // its last cell paragraph, and an empty last cell has no other character.
+        let endsWithTable: Bool
+        if case .table = blocks.last { endsWithTable = true } else { endsWithTable = false }
+        if !endsWithTable, result.length > 0, result.string.hasSuffix("\n") {
             result.deleteCharacters(in: NSRange(location: result.length - 1, length: 1))
         }
 
+        return result
+    }
+
+    /// Lays out a table as one paragraph per cell, each carrying an
+    /// `NSTextTableBlock`, in row-major order as `NSTextTable` requires.
+    private func tableAttributedString(
+        header: [String],
+        alignments: [NSTextAlignment],
+        rows: [[String]],
+        bodyFont: NSFont,
+        textColor: NSColor,
+        borderColor: NSColor
+    ) -> NSAttributedString {
+        let headerFont = NSFont.systemFont(ofSize: bodyFont.pointSize, weight: .semibold)
+        let cells = ([header] + rows).enumerated().map { rowIndex, row in
+            alignments.indices.map { column -> NSMutableAttributedString in
+                let text = column < row.count ? row[column] : ""
+                let font = rowIndex == 0 ? headerFont : bodyFont
+                let cell = inlineAttributedString(text, baseFont: font, color: textColor)
+                cell.append(NSAttributedString(string: "\n", attributes: [
+                    .font: font,
+                    .foregroundColor: textColor
+                ]))
+                return cell
+            }
+        }
+
+        let table = MarkdownTextTable(columns: MarkdownTableColumns(measuring: cells))
+        table.setWidth(10, type: .absoluteValueType, for: .margin, edge: .maxY)
+
+        let headerBackground = NSColor(name: nil) { appearance in
+            var resolved = NSColor.clear
+            appearance.performAsCurrentDrawingAppearance {
+                resolved = NSColor(DesignSystem.Colors.surfaceElevated)
+            }
+            return resolved.withAlphaComponent(0.7)
+        }
+
+        let result = NSMutableAttributedString()
+        for (rowIndex, row) in cells.enumerated() {
+            for (column, cell) in row.enumerated() {
+                let block = table.makeCell(row: rowIndex, column: column)
+                block.setWidth(6, type: .absoluteValueType, for: .padding, edge: .minY)
+                block.setWidth(6, type: .absoluteValueType, for: .padding, edge: .maxY)
+                block.setWidth(MarkdownTableColumns.horizontalPadding, type: .absoluteValueType, for: .padding, edge: .minX)
+                block.setWidth(MarkdownTableColumns.horizontalPadding, type: .absoluteValueType, for: .padding, edge: .maxX)
+                block.setWidth(MarkdownTableColumns.border, type: .absoluteValueType, for: .border)
+                block.setBorderColor(borderColor)
+                if rowIndex == 0 { block.backgroundColor = headerBackground }
+
+                let style = NSMutableParagraphStyle()
+                style.textBlocks = [block]
+                style.alignment = alignments[column]
+                style.lineSpacing = 2
+                cell.addAttribute(.paragraphStyle, value: style, range: NSRange(location: 0, length: cell.length))
+                result.append(cell)
+            }
+        }
         return result
     }
 
@@ -282,7 +357,7 @@ struct MarkdownContentView: NSViewRepresentable {
 
     // MARK: - Block Parser
 
-    private static func parse(_ content: String) -> [MarkdownBlock] {
+    static func parse(_ content: String) -> [MarkdownBlock] {
         var blocks: [MarkdownBlock] = []
         let lines = content.replacingOccurrences(of: "\r\n", with: "\n")
             .split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
@@ -328,6 +403,24 @@ struct MarkdownContentView: NSViewRepresentable {
                 continue
             }
 
+            if let alignments = tableAlignments(lines, headerAt: index) {
+                let header = tableCells(trimmed)
+                var rows: [[String]] = []
+                index += 2
+                while index < lines.count {
+                    let l = lines[index].trimmingCharacters(in: .whitespaces)
+                    if l.isEmpty || l.hasPrefix("```") || l.hasPrefix(">") ||
+                       isThematicBreak(l) || parseHeading(l) != nil ||
+                       isUnorderedListItem(l) || isOrderedListItem(l) {
+                        break
+                    }
+                    rows.append(tableCells(l))
+                    index += 1
+                }
+                blocks.append(.table(header: header, alignments: alignments, rows: rows))
+                continue
+            }
+
             if isUnorderedListItem(trimmed) {
                 var items: [String] = []
                 while index < lines.count {
@@ -335,7 +428,7 @@ struct MarkdownContentView: NSViewRepresentable {
                     if isUnorderedListItem(l) {
                         items.append(String(l.dropFirst(2)))
                         index += 1
-                    } else if l.isEmpty {
+                    } else if l.isEmpty || tableAlignments(lines, headerAt: index) != nil {
                         break
                     } else {
                         if !items.isEmpty {
@@ -355,7 +448,7 @@ struct MarkdownContentView: NSViewRepresentable {
                     if isOrderedListItem(l) {
                         items.append(stripOrderedMarker(l))
                         index += 1
-                    } else if l.isEmpty {
+                    } else if l.isEmpty || tableAlignments(lines, headerAt: index) != nil {
                         break
                     } else {
                         if !items.isEmpty {
@@ -386,7 +479,8 @@ struct MarkdownContentView: NSViewRepresentable {
                 let t = lines[index].trimmingCharacters(in: .whitespaces)
                 if t.isEmpty || t.hasPrefix("```") || isThematicBreak(t) ||
                    parseHeading(t) != nil || isUnorderedListItem(t) ||
-                   isOrderedListItem(t) || t.hasPrefix(">") {
+                   isOrderedListItem(t) || t.hasPrefix(">") ||
+                   tableAlignments(lines, headerAt: index) != nil {
                     break
                 }
                 paraLines.append(t)
@@ -398,6 +492,63 @@ struct MarkdownContentView: NSViewRepresentable {
         }
 
         return blocks
+    }
+
+    /// Returns the column alignments when `lines[headerAt]` starts a GitHub-flavored
+    /// table: a row containing a pipe followed by a delimiter row such as
+    /// `| :--- | :---: | ---: |` with the same number of cells.
+    private static func tableAlignments(_ lines: [String], headerAt index: Int) -> [NSTextAlignment]? {
+        guard index + 1 < lines.count else { return nil }
+        let headerLine = lines[index].trimmingCharacters(in: .whitespaces)
+        let delimiterLine = lines[index + 1].trimmingCharacters(in: .whitespaces)
+        guard headerLine.contains("|"), delimiterLine.contains("|") else { return nil }
+
+        let delimiters = tableCells(delimiterLine)
+        guard !delimiters.isEmpty,
+              delimiters.count == tableCells(headerLine).count else { return nil }
+
+        var alignments: [NSTextAlignment] = []
+        for cell in delimiters {
+            let leading = cell.hasPrefix(":")
+            let trailing = cell.hasSuffix(":")
+            let dashes = cell.dropFirst(leading ? 1 : 0).dropLast(trailing ? 1 : 0)
+            guard !dashes.isEmpty, dashes.allSatisfy({ $0 == "-" }) else { return nil }
+            switch (leading, trailing) {
+            case (true, true): alignments.append(.center)
+            case (false, true): alignments.append(.right)
+            default: alignments.append(.natural)
+            }
+        }
+        return alignments
+    }
+
+    /// Splits a table row into trimmed cells. Leading and trailing pipes are optional,
+    /// and `\|` is a literal pipe inside a cell.
+    private static func tableCells(_ line: String) -> [String] {
+        var cells: [String] = []
+        var current = ""
+        var escaped = false
+        for char in line.trimmingCharacters(in: .whitespaces) {
+            if escaped {
+                if char != "|" { current.append("\\") }
+                current.append(char)
+                escaped = false
+            } else if char == "\\" {
+                escaped = true
+            } else if char == "|" {
+                cells.append(current)
+                current = ""
+            } else {
+                current.append(char)
+            }
+        }
+        if escaped { current.append("\\") }
+        cells.append(current)
+
+        let trimmedLine = line.trimmingCharacters(in: .whitespaces)
+        if trimmedLine.hasPrefix("|") { cells.removeFirst() }
+        if trimmedLine.hasSuffix("|"), !trimmedLine.hasSuffix("\\|"), !cells.isEmpty { cells.removeLast() }
+        return cells.map { $0.trimmingCharacters(in: .whitespaces) }
     }
 
     private static func parseHeading(_ line: String) -> MarkdownBlock? {
@@ -442,6 +593,151 @@ struct MarkdownContentView: NSViewRepresentable {
     }
 }
 
+// MARK: - Markdown Tables
+
+/// Measured content widths of a markdown table's columns, and how to share an
+/// available width among them: the table hugs its content when it fits;
+/// otherwise short columns keep their unwrapped width, long columns split the
+/// rest evenly and wrap, and no column shrinks below its longest word unless
+/// even the longest words do not fit.
+struct MarkdownTableColumns: Equatable {
+    static let horizontalPadding: CGFloat = 8
+    static let border: CGFloat = 1
+    /// Horizontal space a cell reserves outside its content. AppKit reserves a
+    /// full border on both sides of each cell, even with collapsed borders.
+    static let cellChrome = (horizontalPadding + border) * 2
+
+    /// Longest word per column.
+    var minimum: [CGFloat]
+    /// Unwrapped content width per column.
+    var natural: [CGFloat]
+
+    init(minimum: [CGFloat], natural: [CGFloat]) {
+        self.minimum = minimum
+        self.natural = natural
+    }
+
+    init(measuring rows: [[NSAttributedString]]) {
+        let columnCount = rows.map(\.count).max() ?? 0
+        var minimum = [CGFloat](repeating: 0, count: columnCount)
+        var natural = [CGFloat](repeating: 0, count: columnCount)
+        for row in rows {
+            for (column, cell) in row.enumerated() {
+                let text = cell.string as NSString
+                let content = cell.attributedSubstring(from: NSRange(
+                    location: 0,
+                    length: text.length - (text.hasSuffix("\n") ? 1 : 0)
+                ))
+                natural[column] = max(natural[column], ceil(content.size().width))
+                content.string.enumerateWords { range in
+                    minimum[column] = max(minimum[column], ceil(content.attributedSubstring(from: range).size().width))
+                }
+            }
+        }
+        self.init(minimum: minimum, natural: natural)
+    }
+
+    /// Content width of each column when the table may use `available` points.
+    func contentWidths(available: CGFloat) -> [CGFloat] {
+        let room = max(0, available - CGFloat(natural.count) * Self.cellChrome)
+        if natural.reduce(0, +) <= room {
+            return natural
+        }
+        let minimumTotal = minimum.reduce(0, +)
+        if minimumTotal >= room {
+            // Even single words do not fit: break words rather than clip columns.
+            guard minimumTotal > 0 else { return minimum }
+            return minimum.map { $0 * room / minimumTotal }
+        }
+        // Find the cap where clamping every column to [minimum, cap] and to its
+        // natural width uses exactly the room.
+        func widths(cap: CGFloat) -> [CGFloat] {
+            zip(minimum, natural).map { max($0, min($1, cap)) }
+        }
+        var low: CGFloat = 0
+        var high = natural.max() ?? 0
+        for _ in 0..<40 {
+            let cap = (low + high) / 2
+            if widths(cap: cap).reduce(0, +) > room { high = cap } else { low = cap }
+        }
+        return widths(cap: low)
+    }
+}
+
+private extension String {
+    /// Calls `body` with the UTF-16 range of each whitespace-separated word.
+    func enumerateWords(_ body: (NSRange) -> Void) {
+        let text = self as NSString
+        var start: Int?
+        for index in 0...text.length {
+            let isSpace = index == text.length ||
+                CharacterSet.whitespacesAndNewlines.contains(UnicodeScalar(text.character(at: index)) ?? " ")
+            if isSpace, let wordStart = start {
+                body(NSRange(location: wordStart, length: index - wordStart))
+                start = nil
+            } else if !isSpace, start == nil {
+                start = index
+            }
+        }
+    }
+}
+
+/// A table whose column widths follow the width it is laid out in, so it
+/// reflows as the pane resizes. AppKit's automatic table layout splits columns
+/// evenly regardless of content, and its fixed layout reads every cell's width
+/// when it lays out the first one, so all cell widths are set together before
+/// AppKit lays out any cell at a new width.
+final class MarkdownTextTable: NSTextTable {
+    let columns: MarkdownTableColumns
+    private var laidOutWidth: CGFloat?
+    /// Weak because each block retains its table.
+    private let cells = NSHashTable<NSTextTableBlock>.weakObjects()
+
+    func makeCell(row: Int, column: Int) -> NSTextTableBlock {
+        let block = NSTextTableBlock(table: self, startingRow: row, rowSpan: 1, startingColumn: column, columnSpan: 1)
+        cells.add(block)
+        return block
+    }
+
+    init(columns: MarkdownTableColumns) {
+        self.columns = columns
+        super.init()
+        numberOfColumns = columns.natural.count
+        layoutAlgorithm = .fixedLayoutAlgorithm
+        collapsesBorders = true
+        hidesEmptyCells = false
+    }
+
+    /// A decoded table keeps the cell widths it was archived with.
+    required init?(coder: NSCoder) {
+        columns = MarkdownTableColumns(minimum: [], natural: [])
+        super.init(coder: coder)
+    }
+
+    override func rect(
+        for block: NSTextTableBlock,
+        layoutAt startingPoint: NSPoint,
+        in rect: NSRect,
+        textContainer: NSTextContainer,
+        characterRange charRange: NSRange
+    ) -> NSRect {
+        if laidOutWidth != rect.width {
+            laidOutWidth = rect.width
+            let widths = columns.contentWidths(available: rect.width)
+            for cell in cells.allObjects where widths.indices.contains(cell.startingColumn) {
+                cell.setValue(widths[cell.startingColumn], type: .absoluteValueType, for: .width)
+            }
+        }
+        return super.rect(
+            for: block,
+            layoutAt: startingPoint,
+            in: rect,
+            textContainer: textContainer,
+            characterRange: charRange
+        )
+    }
+}
+
 // MARK: - Self-Sizing NSTextView Container
 
 /// An NSView that wraps an NSTextView and reports its intrinsic content size
@@ -475,8 +771,13 @@ final class SelfSizingTextView: NSView {
             return super.intrinsicContentSize
         }
         layoutManager.ensureLayout(for: textContainer)
-        let usedRect = layoutManager.usedRect(for: textContainer)
-        return NSSize(width: NSView.noIntrinsicMetric, height: usedRect.height)
+        var height = layoutManager.usedRect(for: textContainer).height
+        // Text ending in a newline (a trailing table's last cell) gets an empty
+        // insertion-point line; this read-only view does not need room for it.
+        if layoutManager.extraLineFragmentTextContainer === textContainer {
+            height = min(height, layoutManager.extraLineFragmentRect.minY)
+        }
+        return NSSize(width: NSView.noIntrinsicMetric, height: height)
     }
 
     override func layout() {
