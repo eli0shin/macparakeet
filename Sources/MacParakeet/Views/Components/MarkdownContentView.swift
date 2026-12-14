@@ -76,6 +76,19 @@ struct MarkdownContentView: NSViewRepresentable {
 
     // MARK: - Attributed String Building
 
+    /// Background for code blocks and table headers. The alpha is applied inside a
+    /// dynamic NSColor provider so the result re-resolves on light/dark flip: it
+    /// resolves `surfaceElevated` under the supplied appearance, then attaches the
+    /// alpha. This keeps `DesignSystem.Colors.surfaceElevated` the single source of
+    /// truth without snapping to the appearance that was current at first draw.
+    private static let elevatedBackground = NSColor(name: nil) { appearance in
+        var resolved = NSColor.clear
+        appearance.performAsCurrentDrawingAppearance {
+            resolved = NSColor(DesignSystem.Colors.surfaceElevated)
+        }
+        return resolved.withAlphaComponent(0.7)
+    }
+
     func attributedContent() -> NSAttributedString {
         buildAttributedString(blocks: Self.parse(content))
     }
@@ -187,18 +200,7 @@ struct MarkdownContentView: NSViewRepresentable {
                 codeStyle.lineSpacing = 2
                 codeStyle.paragraphSpacing = 10
 
-                // Apply the alpha inside a dynamic NSColor provider so the result
-                // re-resolves on light/dark flip. We resolve `surfaceElevated` under
-                // the supplied appearance, then attach the alpha — this keeps the
-                // single source of truth (`DesignSystem.Colors.surfaceElevated`)
-                // without snapping to the appearance that was current at first draw.
-                let codeBackground = NSColor(name: nil) { appearance in
-                    var resolved = NSColor.clear
-                    appearance.performAsCurrentDrawingAppearance {
-                        resolved = NSColor(DesignSystem.Colors.surfaceElevated)
-                    }
-                    return resolved.withAlphaComponent(0.7)
-                }
+                let codeBackground = Self.elevatedBackground
                 let codeStr = NSMutableAttributedString(string: code, attributes: [
                     .font: codeFont,
                     .foregroundColor: textColor,
@@ -287,14 +289,6 @@ struct MarkdownContentView: NSViewRepresentable {
         let table = MarkdownTextTable(columns: MarkdownTableColumns(measuring: cells))
         table.setWidth(10, type: .absoluteValueType, for: .margin, edge: .maxY)
 
-        let headerBackground = NSColor(name: nil) { appearance in
-            var resolved = NSColor.clear
-            appearance.performAsCurrentDrawingAppearance {
-                resolved = NSColor(DesignSystem.Colors.surfaceElevated)
-            }
-            return resolved.withAlphaComponent(0.7)
-        }
-
         let result = NSMutableAttributedString()
         for (rowIndex, row) in cells.enumerated() {
             for (column, cell) in row.enumerated() {
@@ -305,7 +299,7 @@ struct MarkdownContentView: NSViewRepresentable {
                 block.setWidth(MarkdownTableColumns.horizontalPadding, type: .absoluteValueType, for: .padding, edge: .maxX)
                 block.setWidth(MarkdownTableColumns.border, type: .absoluteValueType, for: .border)
                 block.setBorderColor(borderColor)
-                if rowIndex == 0 { block.backgroundColor = headerBackground }
+                if rowIndex == 0 { block.backgroundColor = Self.elevatedBackground }
 
                 let style = NSMutableParagraphStyle()
                 style.textBlocks = [block]
