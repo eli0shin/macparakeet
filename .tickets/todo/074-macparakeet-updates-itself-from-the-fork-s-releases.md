@@ -45,13 +45,15 @@ They use GitHub releases for publishing and polling updates."
 - One PR delivers the feature (Eli: "Get a PR out"). Eli takes it through a
   real release himself after merge ("I'll have to get this through a release").
 
+- Checksum rollout (Eli, answering the question on PR #87): accept the gap.
+  PR #87 merges as is; the plain `curl … | bash` install may fail on the
+  missing `MacParakeet.dmg.sha256` until the next release publishes it. No
+  checksum is uploaded to an existing release, the `release.yml` change is not
+  split out, and `install.sh` does not skip the checksum when it is missing.
+
 ## Not yet specified
 
-- Checksum rollout for PR #87: the new `install.sh` needs
-  `MacParakeet.dmg.sha256`, which `v0.7.54` lacks, so the plain install would
-  404 between merge and the next release. Asked Eli whether to upload the
-  checksum to the latest release before merging, accept the gap, or ship the
-  `release.yml` change first. PR #87 does not merge until he answers.
+- Nothing open.
 
 ## Out of scope
 
