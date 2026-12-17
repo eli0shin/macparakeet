@@ -37,7 +37,7 @@ The repository-root `install.sh`:
 2. Reads the latest release's tag from GitHub's `releases/latest` API (`plutil` parses the JSON).
    When the GitHub CLI is installed and logged in, the request carries its token ([The
    token](#the-token)).
-3. Leaves an installed `/Applications/MacParakeet.app` of the same or a newer version alone.
+3. Leaves an installed `~/Applications/MacParakeet.app` of the same or a newer version alone.
    Versions compare numerically.
 4. Otherwise downloads `MacParakeet.dmg` and `MacParakeet.dmg.sha256` from
    `releases/download/v<version>/` and checks the SHA-256. A mismatch stops it before anything is
@@ -45,19 +45,21 @@ The repository-root `install.sh`:
 5. Mounts the image read-only and checks that the app inside is this release: both executables are
    present, the bundle identifier is `com.macparakeet.MacParakeet`, `CFBundleShortVersionString` is
    the version, and `codesign --verify --deep --strict` passes. Then it copies the app out.
-6. Moves it in beside the installed app, then swaps the two with two renames, so a running
-   MacParakeet keeps running on the version it started with. It checks the signature again
-   afterwards. When `/Applications` isn't writable, it uses `sudo`.
+6. Moves it into `~/Applications`, making that folder when it's missing, beside the installed app,
+   then swaps the two with two renames, so a running MacParakeet keeps running on the version it
+   started with. It checks the signature again afterwards. No step needs `sudo` or administrator
+   rights, so it works on a managed Mac whose `/Applications` isn't writable.
 7. Links `~/.local/bin/macparakeet-cli` to the bundled CLI and adds `~/.local/bin` to the zsh or
    bash profile's `PATH` once.
 
 It never launches the app. `MACPARAKEET_VERSION` installs a given version.
-`MACPARAKEET_RELEASE_URL`, `MACPARAKEET_DOWNLOAD_URL` and `MACPARAKEET_APPLICATIONS_DIR` point it
-elsewhere, `file://` URLs included. `MACPARAKEET_BUNDLE_ID` exists for the tests.
+`MACPARAKEET_RELEASE_URL`, `MACPARAKEET_DOWNLOAD_URL` and `MACPARAKEET_APPLICATIONS_DIR` (the
+app's folder, `~/Applications`) point it elsewhere, `file://` URLs included.
+`MACPARAKEET_BUNDLE_ID` exists for the tests.
 `scripts/test_install.sh` tests the install path with stand-in tools on any OS. On macOS,
 `scripts/test_install_updates.sh` tests the checks and the update modes against releases it builds
-from real, ad-hoc-signed stand-in apps in real disk images, served from `file://` URLs. It never
-touches `/Applications` or the home folder.
+from real, ad-hoc-signed stand-in apps in real disk images, served from `file://` URLs. Both give
+the script a temporary home and never touch `/Applications`, `~/Applications` or the home folder.
 
 ## Updates
 
@@ -71,8 +73,9 @@ modes:
   (`MACPARAKEET_STAGE_DIR`) and leaves the installed app alone. It downloads into a hidden partial
   folder first and renames that into place. It removes older and unfinished downloads.
 - `swap` checks the staged app's signature and version again and swaps it in for
-  `/Applications/MacParakeet.app` as an install does. It then removes the staged folder. It never
-  uses `sudo`: when `/Applications` isn't writable it fails and says to run the installer.
+  `~/Applications/MacParakeet.app` as an install does. It then removes the staged folder and links
+  `~/.local/bin/macparakeet-cli` to the new app. It never needs administrator rights. A CLI link it
+  can't make doesn't fail the update; it says so on stderr, which `macparakeet-cli update` prints.
 
 **Which builds update.** Only an installed release does: a release build whose version is a plain
 `x.y.z` (not `0.0.0`), running from a `MacParakeet.app` that carries `install.sh`. The following
@@ -83,7 +86,11 @@ never check for updates, and `macparakeet-cli update` says why:
 - local `scripts/dist/build_app_bundle.sh` bundles (`0.0.0`, no `install.sh`);
 - the development CI DMG (it has no `install.sh`).
 
-Updates always go to `/Applications/MacParakeet.app`, wherever the running copy is.
+Updates always go to `~/Applications/MacParakeet.app`, wherever the running copy is: an app
+running from `/Applications` updates into `~/Applications` and restarts from there. 0.7.55, the
+first release that updates itself, predates this and updates with the `install.sh` it carries: its
+next update still goes to `/Applications` (where that isn't writable, it fails and says to run the
+installer), and the update after that goes to `~/Applications`.
 
 **Checks.** The app checks `releases/latest` at launch, then every hour. It looks at the clock every
 30 s and also checks at the first look after the Mac wakes: the clock that stops during sleep has
@@ -104,10 +111,10 @@ the newer release's assets aren't up yet, or its download fails, it installs the
 ready instead. Then it swaps the version in and quits through the app's normal Quit path. An active
 meeting recording still gets its quit prompt, and ending and transcribing it finishes before the
 quit. As the app terminates, a small shell waits for this process to end, then opens
-`/Applications/MacParakeet.app` with `open`. If the user cancels the quit, nothing restarts. The menu
-then says **MacParakeet <version> is installed** and keeps **Restart to update**, which restarts on
-the installed version without downloading it again. A failure shows in the menu as
-"Can't update: <why>".
+`~/Applications/MacParakeet.app` with `open`, also for an app that ran from `/Applications`. If the
+user cancels the quit, nothing restarts. The menu then says **MacParakeet <version> is installed**
+and keeps **Restart to update**, which restarts on the installed version without downloading it
+again. A failure shows in the menu as "Can't update: <why>".
 
 MacParakeet never restarts on its own; it restarts only when the user asks.
 

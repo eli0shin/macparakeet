@@ -265,12 +265,12 @@ private final class OSAllocatedAnswers: @unchecked Sendable {
 }
 
 final class InstalledReleaseTests: XCTestCase {
-    private let app = URL(fileURLWithPath: "/Applications/MacParakeet.app")
+    private let app = URL(fileURLWithPath: "/Users/me/Applications/MacParakeet.app")
     private let stageDir = URL(fileURLWithPath: "/tmp/stage")
 
     private func resolve(
         debug: Bool = false,
-        executable: String = "/Applications/MacParakeet.app/Contents/MacOS/MacParakeet",
+        executable: String = "/Users/me/Applications/MacParakeet.app/Contents/MacOS/MacParakeet",
         version: String? = "1.2.3",
         hasInstaller: Bool = true,
         environment: [String: String] = [:]
@@ -279,6 +279,7 @@ final class InstalledReleaseTests: XCTestCase {
             isDebugBuild: debug,
             executable: URL(fileURLWithPath: executable),
             environment: environment,
+            home: URL(fileURLWithPath: "/Users/me"),
             stageDir: stageDir,
             readVersion: { _ in version },
             isReadable: { $0.lastPathComponent == "install.sh" && hasInstaller })
@@ -292,17 +293,20 @@ final class InstalledReleaseTests: XCTestCase {
     func testAnInstalledReleaseUpdatesItselfAndItsCLI() throws {
         let release = try resolve().get()
         XCTAssertEqual(release.version, v("1.2.3"))
-        XCTAssertEqual(release.installer.path, "/Applications/MacParakeet.app/Contents/Resources/install.sh")
-        XCTAssertEqual(release.app.path, "/Applications/MacParakeet.app")
+        XCTAssertEqual(release.installer.path, "/Users/me/Applications/MacParakeet.app/Contents/Resources/install.sh")
+        XCTAssertEqual(release.app.path, "/Users/me/Applications/MacParakeet.app")
         XCTAssertEqual(release.stageDir, stageDir)
 
-        let cli = try resolve(executable: "/Applications/MacParakeet.app/Contents/MacOS/macparakeet-cli").get()
+        let cli = try resolve(executable: "/Users/me/Applications/MacParakeet.app/Contents/MacOS/macparakeet-cli").get()
         XCTAssertEqual(cli.version, v("1.2.3"))
 
-        // A copy elsewhere updates where install.sh puts MacParakeet
+        // A copy elsewhere, /Applications included, updates where install.sh puts MacParakeet
         let elsewhere = try resolve(executable: "/Users/me/Downloads/MacParakeet.app/Contents/MacOS/MacParakeet").get()
-        XCTAssertEqual(elsewhere.app.path, "/Applications/MacParakeet.app")
+        XCTAssertEqual(elsewhere.app.path, "/Users/me/Applications/MacParakeet.app")
         XCTAssertEqual(elsewhere.installer.path, "/Users/me/Downloads/MacParakeet.app/Contents/Resources/install.sh")
+        let systemWide = try resolve(executable: "/Applications/MacParakeet.app/Contents/MacOS/MacParakeet").get()
+        XCTAssertEqual(systemWide.app.path, "/Users/me/Applications/MacParakeet.app")
+        XCTAssertEqual(systemWide.installer.path, "/Applications/MacParakeet.app/Contents/Resources/install.sh")
 
         let tests = try resolve(environment: ["MACPARAKEET_APPLICATIONS_DIR": "/tmp/apps"]).get()
         XCTAssertEqual(tests.app.path, "/tmp/apps/MacParakeet.app")
@@ -345,7 +349,8 @@ final class InstalledReleaseTests: XCTestCase {
         }
         let release = try InstalledRelease.resolve(
             isDebugBuild: false, executable: app.appendingPathComponent("Contents/MacOS/MacParakeet"), environment: [:],
-            stageDir: dir, readVersion: { _ in "1.0.0" }, isReadable: { _ in true }
+            home: URL(fileURLWithPath: "/Users/me"), stageDir: dir, readVersion: { _ in "1.0.0" },
+            isReadable: { _ in true }
         ).get()
         let staged = await release.staged()
         XCTAssertEqual(staged, v("1.0.10"))

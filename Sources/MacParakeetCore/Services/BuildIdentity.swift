@@ -78,7 +78,7 @@ public struct BuildIdentity: Sendable {
         if executablePath.contains("/.build/") {
             return "swiftpm-debug"
         }
-        if bundlePath.hasPrefix("/Applications/") {
+        if bundlePath.hasPrefix("/Applications/") || bundlePath.hasPrefix(NSHomeDirectory() + "/Applications/") {
             return "applications-bundle"
         }
         if bundlePath.contains("/dist/") {

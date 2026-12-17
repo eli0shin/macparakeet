@@ -115,10 +115,11 @@ MOCK
 new_case() {
   CASE_DIR="$(mktemp -d "$TEST_ROOT/case.XXXXXX")"
   HOME_DIR="$CASE_DIR/home"
-  APPLICATIONS_DIR="$CASE_DIR/Applications"
+  # install.sh's default, ~/Applications, which the install creates.
+  APPLICATIONS_DIR="$HOME_DIR/Applications"
   MOCK_DIR="$CASE_DIR/mocks"
   TEST_LOG="$CASE_DIR/log"
-  mkdir -p "$HOME_DIR" "$APPLICATIONS_DIR" "$TEST_LOG"
+  mkdir -p "$HOME_DIR" "$TEST_LOG"
   make_mocks "$MOCK_DIR"
 }
 
@@ -143,7 +144,6 @@ run_installer() {
     TEST_LATEST_VERSION="$TEST_LATEST_VERSION" \
     TEST_OS="${TEST_OS:-Darwin}" \
     TEST_ARCH="${TEST_ARCH:-arm64}" \
-    MACPARAKEET_APPLICATIONS_DIR="$APPLICATIONS_DIR" \
     /bin/bash "$ROOT/install.sh" 2>&1
 }
 
@@ -153,7 +153,7 @@ output="$(run_installer)"
 [[ "$(cat "$APPLICATIONS_DIR/MacParakeet.app/Contents/Info.test-version")" == "1.2.3" ]] || fail "absent app was not installed"
 [[ "$(readlink "$HOME_DIR/.local/bin/macparakeet-cli")" == "$APPLICATIONS_DIR/MacParakeet.app/Contents/MacOS/macparakeet-cli" ]] || fail "CLI symlink has the wrong target"
 assert_contains "$output" "MacParakeet is not installed"
-pass "absent installation and CLI symlink setup"
+pass "absent installation lands in ~/Applications, created, with the CLI symlink"
 
 new_case
 TEST_LATEST_VERSION="2.0.0"

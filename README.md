@@ -130,13 +130,13 @@ Cohere is the most accurate on-device engine in this benchmark, but its statisti
 
 ## Get it
 
-**Install or update:** Run the installer on an Apple Silicon Mac. It installs the latest release in `/Applications`, configures the bundled CLI, and does not replace an equal or newer installed version. After that, MacParakeet keeps itself current: it downloads new releases in the background, and the menu bar's **Restart to update** or `macparakeet-cli update` installs them ([docs/distribution.md](docs/distribution.md)).
+**Install or update:** Run the installer on an Apple Silicon Mac. It installs the latest release in `~/Applications` without administrator rights, configures the bundled CLI, and does not replace an equal or newer installed version. After that, MacParakeet keeps itself current: it downloads new releases in the background, and the menu bar's **Restart to update** or `macparakeet-cli update` installs them ([docs/distribution.md](docs/distribution.md)).
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/eli0shin/macparakeet/main/install.sh | bash
 ```
 
-**Download manually:** Grab the notarized DMG from the [latest release](https://github.com/eli0shin/macparakeet/releases/latest). Drag to Applications, done.
+**Download manually:** Grab the notarized DMG from the [latest release](https://github.com/eli0shin/macparakeet/releases/latest). Drag to Applications, done. Its updates go to `~/Applications`.
 
 On the standard path, first launch downloads the default Parakeet CoreML build (~465 MB) plus speaker-detection assets (~130 MB) as needed. Locale-aware Korean/Japanese/Chinese/Cantonese setup downloads WhisperKit instead when no preferred English language is present. Parakeet v2 and v3 cache independently if you install both. Core dictation, local-file transcription, and meeting recording can work offline after required models are installed; media imports and cloud/remote AI providers still require a network.
 
@@ -150,7 +150,7 @@ user-owned directory and add that directory to your shell or agent `PATH`:
 
 ```bash
 mkdir -p "$HOME/.local/bin"
-ln -sf /Applications/MacParakeet.app/Contents/MacOS/macparakeet-cli \
+ln -sf "$HOME/Applications/MacParakeet.app/Contents/MacOS/macparakeet-cli" \
   "$HOME/.local/bin/macparakeet-cli"
 export PATH="$HOME/.local/bin:$PATH"
 macparakeet-cli --version

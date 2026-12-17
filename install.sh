@@ -3,12 +3,13 @@
 #
 #   curl -fsSL https://raw.githubusercontent.com/eli0shin/macparakeet/main/install.sh | bash
 #
-# The app goes in /Applications and the CLI is linked in ~/.local/bin. docs/distribution.md.
+# The app goes in ~/Applications and the CLI is linked in ~/.local/bin; no step needs
+# administrator rights. docs/distribution.md.
 #
 # Release builds carry this script in Contents/Resources and run it for their own updates, with
 # MACPARAKEET_UPDATE set: `stage` downloads and checks MACPARAKEET_VERSION into
 # MACPARAKEET_STAGE_DIR/<version>, leaving the installed app alone, and `swap` checks that download
-# again and swaps it in. docs/distribution.md "Updates".
+# again and swaps it in, wherever the running copy is. docs/distribution.md "Updates".
 set -euo pipefail
 
 REPO="eli0shin/macparakeet"
@@ -17,7 +18,7 @@ DOWNLOAD_URL="${MACPARAKEET_DOWNLOAD_URL:-https://github.com/${REPO}/releases/do
 BUNDLE_ID="${MACPARAKEET_BUNDLE_ID:-com.macparakeet.MacParakeet}"
 MODE="${MACPARAKEET_UPDATE:-install}"
 STAGE_DIR="${MACPARAKEET_STAGE_DIR:-}"
-APPLICATIONS_DIR="${MACPARAKEET_APPLICATIONS_DIR:-/Applications}"
+APPLICATIONS_DIR="${MACPARAKEET_APPLICATIONS_DIR:-${HOME}/Applications}"
 APP_PATH="${APPLICATIONS_DIR}/MacParakeet.app"
 CLI_PATH="${APP_PATH}/Contents/MacOS/macparakeet-cli"
 BIN_DIR="${HOME}/.local/bin"
@@ -149,34 +150,36 @@ download() {
   fi
 }
 
-as_admin() {
-  if ((NEEDS_ADMIN)); then
-    sudo "$@"
-  else
-    "$@"
-  fi
-}
-
 # replace_app <app>: moves the checked <app> in beside the installed one, then two renames, so a
 # running MacParakeet keeps running on the version it started with until it restarts.
-NEEDS_ADMIN=0
 replace_app() {
-  if [[ ! -w "$APPLICATIONS_DIR" ]]; then
-    [[ "$MODE" == install ]] ||
-      fail "Can't write to ${APPLICATIONS_DIR}; update with the installer instead: curl -fsSL https://raw.githubusercontent.com/${REPO}/main/install.sh | bash"
-    echo "Administrator access is required to install MacParakeet in ${APPLICATIONS_DIR}."
-    NEEDS_ADMIN=1
-  fi
-  as_admin rm -rf "${APP_PATH}.new" "${APP_PATH}.old"
-  as_admin mv "$1" "${APP_PATH}.new" || fail "Could not move MacParakeet.app into ${APPLICATIONS_DIR}."
+  mkdir -p "$APPLICATIONS_DIR" || fail "Could not create ${APPLICATIONS_DIR}."
+  [[ -w "$APPLICATIONS_DIR" ]] ||
+    fail "Can't write to ${APPLICATIONS_DIR}; set MACPARAKEET_APPLICATIONS_DIR to a folder you can."
+  rm -rf "${APP_PATH}.new" "${APP_PATH}.old"
+  mv "$1" "${APP_PATH}.new" || fail "Could not move MacParakeet.app into ${APPLICATIONS_DIR}."
   if [[ -e "$APP_PATH" ]]; then
-    as_admin mv "$APP_PATH" "${APP_PATH}.old"
+    mv "$APP_PATH" "${APP_PATH}.old"
   fi
-  as_admin mv "${APP_PATH}.new" "$APP_PATH"
-  as_admin rm -rf "${APP_PATH}.old"
+  mv "${APP_PATH}.new" "$APP_PATH"
+  rm -rf "${APP_PATH}.old"
   codesign --verify --deep --strict "$APP_PATH" 2>/dev/null ||
     fail "${APP_PATH} isn't validly signed after the move."
   echo "Installed MacParakeet ${VERSION} at ${APP_PATH}."
+}
+
+# link_cli: links ~/.local/bin/macparakeet-cli to the installed app's CLI. A file there that isn't a
+# link is left alone.
+link_cli() {
+  if [[ -e "$CLI_LINK" && ! -L "$CLI_LINK" ]]; then
+    echo "Cannot configure the CLI: ${CLI_LINK} exists and is not a symlink." >&2
+    return 1
+  fi
+  if ! mkdir -p "$BIN_DIR" || ! ln -sfn "$CLI_PATH" "$CLI_LINK"; then
+    echo "Could not link ${CLI_LINK} to ${CLI_PATH}." >&2
+    return 1
+  fi
+  echo "Configured ${CLI_LINK} -> ${CLI_PATH}."
 }
 
 VERSION="${MACPARAKEET_VERSION:-}"
@@ -212,10 +215,13 @@ case "$MODE" in
     exit 0
     ;;
   swap)
+    # The app is swapped in by now, so a CLI link it can't make is a note on stderr, which the CLI
+    # passes on, not a failed update.
     STAGED="${STAGE_DIR}/${VERSION}/MacParakeet.app"
     is_version "$STAGED" || fail "${STAGED} isn't a complete, validly signed MacParakeet ${VERSION}; download it again."
     replace_app "$STAGED"
     rm -rf "${STAGE_DIR:?}/${VERSION}"
+    link_cli || true
     exit 0
     ;;
 esac
@@ -244,12 +250,7 @@ if ((INSTALL_APP)); then
   replace_app "${TEMP_DIR}/MacParakeet.app"
 fi
 
-mkdir -p "$BIN_DIR"
-if [[ -e "$CLI_LINK" && ! -L "$CLI_LINK" ]]; then
-  fail "Cannot configure the CLI: ${CLI_LINK} exists and is not a symlink."
-fi
-ln -sfn "$CLI_PATH" "$CLI_LINK"
-echo "Configured ${CLI_LINK} -> ${CLI_PATH}."
+link_cli || exit 1
 
 case "${SHELL:-/bin/zsh}" in
   */bash)

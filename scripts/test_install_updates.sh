@@ -1,8 +1,9 @@
 #!/bin/bash
 # Tests install.sh's checks and its update modes (MACPARAKEET_UPDATE=stage|swap) against releases
 # made here: stand-in apps of real Mach-O binaries, signed ad hoc, in real disk images, served from
-# file:// URLs. Nothing outside a temporary folder is touched: no /Applications, no home, and the
-# stand-ins carry a test bundle identifier. Needs macOS (hdiutil, codesign). docs/distribution.md.
+# file:// URLs. Nothing outside a temporary folder is touched: no /Applications, no ~/Applications,
+# no home, and the stand-ins carry a test bundle identifier. Each run's home is <root>/home, so the
+# app goes in <root>/home/Applications. Needs macOS (hdiutil, codesign). docs/distribution.md.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -75,11 +76,10 @@ make_release() {
 run_install() {
   local root="$1" release="$2"
   shift 2
-  mkdir -p "$root/home" "$root/Applications"
+  mkdir -p "$root/home"
   env -i HOME="$root/home" TMPDIR="$root" SHELL=/bin/zsh PATH="${TEST_PATH:-/usr/bin:/bin:/usr/sbin:/sbin}" \
     MACPARAKEET_RELEASE_URL="file://$release/api/latest.json" \
     MACPARAKEET_DOWNLOAD_URL="file://$release/download" \
-    MACPARAKEET_APPLICATIONS_DIR="$root/Applications" \
     MACPARAKEET_BUNDLE_ID="$TEST_ID" \
     "$@" /bin/bash "$SCRIPT" >"$root/out" 2>&1
 }
@@ -107,12 +107,12 @@ it_installs_a_checked_release_and_links_the_cli() {
   local root="$WORK/install" release
   release="$(make_release 9.9.9)"
   run_install "$root" "$release" || fail "install failed: $(cat "$root/out")"
-  local app="$root/Applications/MacParakeet.app"
+  local app="$root/home/Applications/MacParakeet.app"
   [[ "$(app_version "$app")" == 9.9.9 ]] || fail "not 9.9.9"
   [[ "$(readlink "$root/home/.local/bin/macparakeet-cli")" == "$app/Contents/MacOS/macparakeet-cli" ]] || fail "no CLI link"
   said "$root" "Installed MacParakeet 9.9.9 at $app." "install"
 
-  mkdir -p "$root/Applications" && fake_app "$WORK/install-older" 9.9.8 && rm -rf "$app" && mv "$WORK/install-older/MacParakeet.app" "$app"
+  mkdir -p "$root/home/Applications" && fake_app "$WORK/install-older" 9.9.8 && rm -rf "$app" && mv "$WORK/install-older/MacParakeet.app" "$app"
   run_install "$root" "$release" || fail "update failed: $(cat "$root/out")"
   [[ "$(app_version "$app")" == 9.9.9 ]] || fail "not updated"
   [[ ! -e "$app.old" && ! -e "$app.new" ]] || fail "left the swap behind"
@@ -125,7 +125,7 @@ it_installs_nothing_from_a_download_that_fails_its_checksum() {
   printf '%064d  MacParakeet.dmg\n' 0 >"$release/download/v9.9.9/MacParakeet.dmg.sha256"
   if run_install "$root" "$release"; then fail "a damaged download installed"; fi
   said "$root" "doesn't match its checksum" "damaged"
-  [[ ! -e "$root/Applications/MacParakeet.app" && ! -e "$root/home/.local/bin/macparakeet-cli" ]] || fail "installed something"
+  [[ ! -e "$root/home/Applications/MacParakeet.app" && ! -e "$root/home/.local/bin/macparakeet-cli" ]] || fail "installed something"
 }
 
 it_refuses_an_app_that_isnt_validly_signed_or_isnt_this_release() {
@@ -136,7 +136,7 @@ it_refuses_an_app_that_isnt_validly_signed_or_isnt_this_release() {
   make_dmg "$release/stage" "$release" 9.9.9
   if run_install "$root" "$release"; then fail "a tampered app installed"; fi
   said "$root" "isn't a complete, validly signed MacParakeet 9.9.9" "tampered"
-  [[ ! -e "$root/Applications/MacParakeet.app" ]] || fail "installed a tampered app"
+  [[ ! -e "$root/home/Applications/MacParakeet.app" ]] || fail "installed a tampered app"
 
   local root2="$WORK/other-id"
   if run_install "$root2" "$(make_release 9.9.9 com.example.other)"; then fail "another bundle identifier installed"; fi
@@ -162,12 +162,12 @@ it_sends_the_github_token_only_to_githubs_api() {
 
 it_stages_a_release_and_leaves_the_installed_app_alone() {
   local root="$WORK/stage" release="$WORK/stage-release"
-  mkdir -p "$root/Applications" "$root/stage/9.9.7/MacParakeet.app" "$root/stage/.partial.left"
-  fake_app "$root/Applications" 9.9.8
+  mkdir -p "$root/home/Applications" "$root/stage/9.9.7/MacParakeet.app" "$root/stage/.partial.left"
+  fake_app "$root/home/Applications" 9.9.8
   ditto "$(make_release 9.9.9)" "$release"
   update stage "$root" "$release" 9.9.9 || fail "stage failed: $(cat "$root/out")"
   [[ "$(app_version "$root/stage/9.9.9/MacParakeet.app")" == 9.9.9 ]] || fail "staged nothing"
-  [[ "$(app_version "$root/Applications/MacParakeet.app")" == 9.9.8 ]] || fail "touched the installed app"
+  [[ "$(app_version "$root/home/Applications/MacParakeet.app")" == 9.9.8 ]] || fail "touched the installed app"
   [[ ! -e "$root/stage/9.9.7" && ! -e "$root/stage/.partial.left" ]] || fail "kept an older or unfinished download"
   no_partial_left "$root/stage" "stage"
   [[ ! -e "$root/home/.local/bin/macparakeet-cli" ]] || fail "linked the CLI"
@@ -190,29 +190,30 @@ it_stages_nothing_from_a_download_that_fails_its_checksum() {
 
 it_swaps_a_staged_release_in_while_the_old_one_runs() {
   local root="$WORK/swap" release pid
-  mkdir -p "$root/Applications"
-  fake_app "$root/Applications" 9.9.8
+  mkdir -p "$root/home/Applications"
+  fake_app "$root/home/Applications" 9.9.8
   release="$(make_release 9.9.9)"
   update stage "$root" "$release" 9.9.9 || fail "stage failed: $(cat "$root/out")"
   # The old app running, as MacParakeet would be.
-  "$root/Applications/MacParakeet.app/Contents/MacOS/MacParakeet" 60 &
+  "$root/home/Applications/MacParakeet.app/Contents/MacOS/MacParakeet" 60 &
   pid=$!
   update swap "$root" "$release" 9.9.9 || { kill "$pid"; fail "swap failed: $(cat "$root/out")"; }
   kill -0 "$pid" 2>/dev/null || fail "the running process stopped"
   kill "$pid"
   wait "$pid" 2>/dev/null || true
-  local app="$root/Applications/MacParakeet.app"
+  local app="$root/home/Applications/MacParakeet.app"
   [[ "$(app_version "$app")" == 9.9.9 ]] || fail "not swapped in"
   codesign --verify --deep --strict "$app" || fail "the swapped-in app isn't validly signed"
   [[ ! -e "$root/stage/9.9.9" ]] || fail "kept the download"
   [[ ! -e "$app.old" && ! -e "$app.new" ]] || fail "left the swap behind"
+  [[ "$(readlink "$root/home/.local/bin/macparakeet-cli")" == "$app/Contents/MacOS/macparakeet-cli" ]] || fail "no CLI link"
   said "$root" "Installed MacParakeet 9.9.9 at $app." "swap"
 }
 
 it_swaps_only_a_validly_signed_download_of_that_version() {
   local root="$WORK/swap-checked" release
-  mkdir -p "$root/Applications"
-  fake_app "$root/Applications" 9.9.8
+  mkdir -p "$root/home/Applications"
+  fake_app "$root/home/Applications" 9.9.8
   release="$(make_release 9.9.9)"
   if update swap "$root" "$release" 9.9.9; then fail "swapped in nothing"; fi
   said "$root" "isn't a complete, validly signed MacParakeet 9.9.9; download it again." "missing"
@@ -220,20 +221,34 @@ it_swaps_only_a_validly_signed_download_of_that_version() {
   update stage "$root" "$release" 9.9.9 || fail "stage failed: $(cat "$root/out")"
   echo tampered >>"$root/stage/9.9.9/MacParakeet.app/Contents/Resources/resource.txt"
   if update swap "$root" "$release" 9.9.9; then fail "swapped in a tampered download"; fi
-  [[ "$(app_version "$root/Applications/MacParakeet.app")" == 9.9.8 ]] || fail "replaced the installed app"
+  [[ "$(app_version "$root/home/Applications/MacParakeet.app")" == 9.9.8 ]] || fail "replaced the installed app"
 }
 
-it_never_asks_for_admin_rights_to_swap() {
-  local root="$WORK/swap-readonly" release
-  mkdir -p "$root/Applications"
-  fake_app "$root/Applications" 9.9.8
+# A swap makes ~/Applications when it's missing, and links the CLI there.
+it_swaps_into_a_missing_applications_folder() {
+  local root="$WORK/swap-fresh" release
   release="$(make_release 9.9.9)"
   update stage "$root" "$release" 9.9.9 || fail "stage failed: $(cat "$root/out")"
-  chmod a-w "$root/Applications"
-  if update swap "$root" "$release" 9.9.9; then chmod u+w "$root/Applications"; fail "swapped into a folder it can't write"; fi
-  chmod u+w "$root/Applications"
-  said "$root" "Can't write to $root/Applications; update with the installer instead" "read-only"
-  [[ "$(app_version "$root/Applications/MacParakeet.app")" == 9.9.8 ]] || fail "replaced the installed app"
+  [[ ! -e "$root/home/Applications" ]] || fail "stage made ~/Applications"
+  update swap "$root" "$release" 9.9.9 || fail "swap failed: $(cat "$root/out")"
+  local app="$root/home/Applications/MacParakeet.app"
+  [[ "$(app_version "$app")" == 9.9.9 ]] || fail "not swapped into ~/Applications"
+  [[ "$(readlink "$root/home/.local/bin/macparakeet-cli")" == "$app/Contents/MacOS/macparakeet-cli" ]] ||
+    fail "the CLI link doesn't name the ~/Applications app"
+  said "$root" "Installed MacParakeet 9.9.9 at $app." "fresh swap"
+}
+
+it_fails_a_swap_into_a_folder_it_cant_write() {
+  local root="$WORK/swap-home-readonly" release
+  mkdir -p "$root/home/Applications"
+  fake_app "$root/home/Applications" 9.9.8
+  release="$(make_release 9.9.9)"
+  update stage "$root" "$release" 9.9.9 || fail "stage failed: $(cat "$root/out")"
+  chmod a-w "$root/home/Applications"
+  if update swap "$root" "$release" 9.9.9; then chmod u+w "$root/home/Applications"; fail "swapped into a folder it can't write"; fi
+  chmod u+w "$root/home/Applications"
+  said "$root" "Can't write to $root/home/Applications; set MACPARAKEET_APPLICATIONS_DIR to a folder you can." "read-only"
+  [[ "$(app_version "$root/home/Applications/MacParakeet.app")" == 9.9.8 ]] || fail "replaced the installed app"
   [[ -d "$root/stage/9.9.9/MacParakeet.app" ]] || fail "lost the download"
 }
 
@@ -254,6 +269,7 @@ run it_stages_a_release_and_leaves_the_installed_app_alone
 run it_stages_nothing_from_a_download_that_fails_its_checksum
 run it_swaps_a_staged_release_in_while_the_old_one_runs
 run it_swaps_only_a_validly_signed_download_of_that_version
-run it_never_asks_for_admin_rights_to_swap
+run it_swaps_into_a_missing_applications_folder
+run it_fails_a_swap_into_a_folder_it_cant_write
 run it_needs_a_version_and_a_folder_to_update
 echo "All $passed installer update tests passed."
