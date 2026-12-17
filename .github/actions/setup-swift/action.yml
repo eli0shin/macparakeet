@@ -9,7 +9,7 @@ runs:
   steps:
     - uses: maxim-lobanov/setup-xcode@v1
       with:
-        xcode-version: "26.5"
+        xcode-version: "27.2"
     - shell: bash
       run: |
         xcodebuild -version

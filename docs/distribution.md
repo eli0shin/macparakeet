@@ -7,7 +7,8 @@ with the `install.sh` they carry. Horde and the AeroSpace fork use the same flow
 ## Releases
 
 After CI passes on `main`, **Publish GitHub Release** (`.github/workflows/release.yml`) plans the
-next `vX.Y.Z` tag (`scripts/ci/plan_github_release.py`) and builds the app through
+next `vX.Y.Z` tag (`scripts/ci/plan_github_release.py`) and, on GitHub's `xcode-27` runner with
+Xcode 27.2 (`scripts/ci/README.md`), builds the app through
 `scripts/ci/publish_signed_artifact.sh` with `SIGNED_ARTIFACT_RELEASE=1`. That build is Developer
 ID signed, notarized and verified (`scripts/ci/verify_signed_dmg.sh`). The workflow then creates the
 release with two assets:
