@@ -58,3 +58,5 @@ They use GitHub releases for publishing and polling updates."
 ## Children
 
 - `075`: app and CLI update themselves from GitHub releases.
+- `076`: stabilize the flaky `DevEchoAssetsTests` temp directory cleanup (flaky on `main`, reported by the `075` worker).
+- `077`: stabilize the flaky packaged launch smoke resource-bundle failure test (flaky on `main`, reported by the `075` worker).
