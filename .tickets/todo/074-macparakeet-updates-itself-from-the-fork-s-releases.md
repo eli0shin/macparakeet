@@ -35,6 +35,8 @@ They use GitHub releases for publishing and polling updates."
 - GitHub Releases on `eli0shin/macparakeet` stays the only publication target
   (ticket `030`/`031`). No Sparkle, appcast, R2, or Homebrew.
 - The app never restarts on its own; it restarts only when the user asks.
+- Do not document runner, Xcode, or SDK versions in docs or READMEs, and do
+  not treat such a statement as a rule. When a newer version is out, upgrade.
 
 ## Decisions so far
 
@@ -58,14 +60,16 @@ They use GitHub releases for publishing and polling updates."
   checksum to `v0.7.54`, so the earlier decision stands: nothing is uploaded
   to an existing release.
 
+- Runner and toolchain version (Eli, answering q3): move to `xcode-27` and
+  the newest Xcode on it. "that is not a rule. documenting things like runner
+  version is bullshit ... obviously with a newer version out we upgrade".
+  The macOS 26 SDK / Xcode 26.5 statement in `scripts/ci/README.md` was never
+  a rule; remove it and do not replace it with another pinned runner, Xcode,
+  or SDK version in the docs.
+
 ## Not yet specified
 
-- Ticket `078`: the `xcode-27` runner has no Xcode 26.x, so moving to it means
-  pinning Xcode 27.2 and shipping apps linked against the macOS 27 SDK,
-  reversing the rule in `scripts/ci/README.md` (commit `05ee23ce`). Asked Eli
-  (q3). The worker may open the PR with the change in its own commit; the PR
-  does not merge until he answers.
-- This map stays open until the release carrying `075`
+- Nothing open. This map stays open until the release carrying `075`
   (`9a7e7224`) publishes.
 
 ## Out of scope
