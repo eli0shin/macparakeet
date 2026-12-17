@@ -67,6 +67,10 @@ They use GitHub releases for publishing and polling updates."
   a rule; remove it and do not replace it with another pinned runner, Xcode,
   or SDK version in the docs.
 
+- PR #90 (ticket `078`) merges now, without waiting for its Swift job to get a
+  macOS runner (Eli: "just merge the ... pr"). At merge time the job had never
+  run on the head and the orchestrator had not reviewed it.
+
 ## Not yet specified
 
 - Nothing open. This map stays open until the release carrying `075`
