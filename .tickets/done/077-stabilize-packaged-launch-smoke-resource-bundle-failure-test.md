@@ -49,3 +49,7 @@ longer sleeps, retries that hide the race, or weakened assertions.
       stability.
 - [x] The PR records the pre-fix reproduction rate, post-fix repetitions, and
       the proven root cause.
+
+## Resolution
+
+Confirmed a test timing race: the test shortened the launch window to 0.2 s and assumed its fake app would have crashed by then; under load it was still alive, so the smoke passed. The test now puts a stand-in `sleep` on `PATH` that ends the window only once the crashed app has exited. `verify_packaged_app_launch.sh`, its 3 s window, the assertions, and CI timeouts are unchanged. Pre-fix stress loop: 8 of 600 false passes; post-fix: 1000 of 1000 passed. PR #88 passed CI and independent review at head `0e09d3ccd239890b032e62c8bc77ea29263d71fd` and squash-merged as `41c226bc`.
