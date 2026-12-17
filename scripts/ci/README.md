@@ -172,7 +172,7 @@ thousands of times. `run_tests.py` instead:
 
 1. Discovers XCTest cases from the already-built package with SwiftPM.
 2. Assigns whole classes to three groups, balancing case counts deterministically.
-3. Runs each group in one `xcrun xctest` process, concurrently.
+3. Runs each group in one `xcrun xctest` process per test bundle, `workers` at a time.
 4. Requires each group's executed count to equal its discovered case count.
 5. Runs native Swift Testing separately once, through SwiftPM.
 
@@ -204,8 +204,11 @@ CI_SWIFT_CACHE_INTEGRATION=1 python3 -m unittest discover -s scripts/ci -p 'test
 python3 scripts/ci/run_tests.py
 ```
 
-The runner expects the default `.build/debug` location and one SwiftPM XCTest
-bundle. It fails if the package changes to produce a different bundle layout.
+The runner expects the default `.build/debug` location. Swift 6.4's default
+build system (Swift Build) links each test target into its own
+`<target>.xctest`, and each class runs from its target's bundle; the older
+native build system's single combined bundle also works. It fails when a
+discovered case has no bundle of its target's name.
 The optional filter is for focused local checks; CI does not pass it.
 `scripts/dev/ci_local.sh` remains the slower clean release-path check.
 
