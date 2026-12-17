@@ -76,6 +76,13 @@ They use GitHub releases for publishing and polling updates."
   macOS runner (Eli: "just merge the ... pr"). At merge time the job had never
   run on the head and the orchestrator had not reviewed it.
 
+- Existing `/Applications` copy (Eli, 2026-12-17): not handled. "I'm gonna
+  delete ... the copy from the root applications. On both computers. It's not
+  a big deal. Stop chasing this ... case." Ticket `079` only installs and
+  updates in `~/Applications`; it does not remove, detect, migrate, or print
+  messages about a copy in `/Applications`. This overrides those lines of the
+  ticket.
+
 ## Not yet specified
 
 - Nothing open.
