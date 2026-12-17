@@ -47,7 +47,11 @@ They use GitHub releases for publishing and polling updates."
 
 ## Not yet specified
 
-- Nothing open.
+- Checksum rollout for PR #87: the new `install.sh` needs
+  `MacParakeet.dmg.sha256`, which `v0.7.54` lacks, so the plain install would
+  404 between merge and the next release. Asked Eli whether to upload the
+  checksum to the latest release before merging, accept the gap, or ship the
+  `release.yml` change first. PR #87 does not merge until he answers.
 
 ## Out of scope
 
