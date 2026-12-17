@@ -12,8 +12,8 @@ Runs a local release-demo smoke against a MacParakeet CLI binary:
   4. markdown export from the persisted transcription
 
 Options:
-  --cli PATH           CLI binary to test. Defaults to /Applications/MacParakeet.app/Contents/MacOS/macparakeet-cli,
-                       then PATH lookup for macparakeet-cli.
+  --cli PATH           CLI binary to test. Defaults to ~/Applications/MacParakeet.app/Contents/MacOS/macparakeet-cli,
+                       then the same in /Applications, then PATH lookup for macparakeet-cli.
   --allow-swift-run   Use `swift run macparakeet-cli` if no installed CLI is found.
   --output-dir DIR    Evidence directory. Defaults to .codex/release-demo-smoke/<UTC timestamp>.
   -h, --help          Show this help.
@@ -125,11 +125,14 @@ resolve_cli() {
     return
   fi
 
-  local app_cli="/Applications/MacParakeet.app/Contents/MacOS/macparakeet-cli"
-  if [[ -x "$app_cli" ]]; then
-    CLI_CMD=("$app_cli")
-    return
-  fi
+  local app_cli
+  for app_cli in "$HOME/Applications/MacParakeet.app/Contents/MacOS/macparakeet-cli" \
+    "/Applications/MacParakeet.app/Contents/MacOS/macparakeet-cli"; do
+    if [[ -x "$app_cli" ]]; then
+      CLI_CMD=("$app_cli")
+      return
+    fi
+  done
 
   if command -v macparakeet-cli >/dev/null 2>&1; then
     CLI_CMD=("$(command -v macparakeet-cli)")

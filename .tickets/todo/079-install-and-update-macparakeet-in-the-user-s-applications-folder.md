@@ -1,5 +1,5 @@
 ---
-Assigned-To:
+Assigned-To: macparakeet@079-install-and-update-macparakeet-in-the-user-s-applications-folder
 Tags:
   - ready-for-agent
 Parent: 074-macparakeet-updates-itself-from-the-fork-s-releases

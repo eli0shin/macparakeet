@@ -16,8 +16,8 @@ public protocol UpdateSource: Sendable {
 }
 
 /// An installed release of MacParakeet: a `MacParakeet.app` built by the release workflow, which
-/// carries the `install.sh` it was released with. Its updates go to /Applications/MacParakeet.app,
-/// where install.sh puts it. docs/distribution.md "Updates".
+/// carries the `install.sh` it was released with. Its updates go to ~/Applications/MacParakeet.app,
+/// where install.sh puts it, wherever the running copy is. docs/distribution.md "Updates".
 public struct InstalledRelease: UpdateSource {
     /// The release app's bundle identifier, which install.sh checks
     public static let bundleIdentifier = "com.macparakeet.MacParakeet"
@@ -46,6 +46,7 @@ public struct InstalledRelease: UpdateSource {
             isDebugBuild: isDebugBuild,
             executable: executable.resolvingSymlinksInPath(),
             environment: environment,
+            home: FileManager.default.homeDirectoryForCurrentUser,
             stageDir: URL(fileURLWithPath: AppPaths.appSupportDir).appendingPathComponent("update"),
             readVersion: readVersion(ofApp:),
             isReadable: { FileManager.default.isReadableFile(atPath: $0.path) }
@@ -60,6 +61,7 @@ public struct InstalledRelease: UpdateSource {
         isDebugBuild: Bool,
         executable: URL,
         environment: [String: String],
+        home: URL,
         stageDir: URL,
         readVersion: (URL) -> String?,
         isReadable: (URL) -> Bool
@@ -87,11 +89,12 @@ public struct InstalledRelease: UpdateSource {
                 ))
         }
         let applications =
-            environment[applicationsDirEnvironmentKey].flatMap { $0.isEmpty ? nil : $0 } ?? "/Applications"
+            environment[applicationsDirEnvironmentKey].flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0) }
+            ?? home.appendingPathComponent("Applications")
         return .success(
             InstalledRelease(
                 installer: installer,
-                app: URL(fileURLWithPath: applications).appendingPathComponent("MacParakeet.app"),
+                app: applications.appendingPathComponent("MacParakeet.app"),
                 stageDir: stageDir,
                 version: version,
                 reader: .live(environment: environment, userAgent: "MacParakeet/\(version)"),

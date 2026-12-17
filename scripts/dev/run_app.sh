@@ -247,5 +247,5 @@ echo "  codesign: $CODESIGN_IDENTITY"
 echo "  log: $LOG_FILE"
 echo "  build-log: $BUILD_LOG_FILE"
 if [[ -n "$INSTALLED_PID" ]]; then
-  echo "  warning: /Applications/MacParakeet.app is also running (pid $INSTALLED_PID)"
+  echo "  warning: an installed MacParakeet.app (~/Applications or /Applications) is also running (pid $INSTALLED_PID)"
 fi
