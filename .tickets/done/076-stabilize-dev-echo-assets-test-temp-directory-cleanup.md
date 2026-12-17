@@ -52,3 +52,7 @@ ticket `028`: correct the governing seam; do not hide the race with retries,
       stability.
 - [ ] `scripts/dev/run_app.sh` behaves the same for a developer running it.
 - [ ] The PR records the pre-fix reproduction rate and post-fix repetitions.
+
+## Resolution
+
+Confirmed the race: `scripts/dev/run_app.sh` backgrounded `nohup open …` and exited without waiting, so the test's `nohup` stub could write `<temp>/calls` after cleanup had started. The launch log was not involved; it is written outside the test's temp directory. `run_app.sh` now waits for the launcher before printing its summary; a failed `open` still does not fail the script, and the test is unchanged. Pre-fix loop: 8 of 200 failed; post-fix: 600 of 600 passed, and the full `scripts/ci` command passed 30 of 30. PR #89 passed CI and independent review at head `22b3e51e3b96c2a17b0cd5739f346a672f214557` and squash-merged as `7efcab8c`.
