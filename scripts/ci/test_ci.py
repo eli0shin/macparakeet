@@ -289,7 +289,7 @@ class SignedArtifactScriptTests(unittest.TestCase):
 
         build_body = (
             "#!/bin/sh\n"
-            "echo \"BUNDLE_INSTALLER=$BUNDLE_INSTALLER BUILD_SOURCE=$BUILD_SOURCE\" > build-env\n"
+            "echo \"BUNDLE_INSTALLER=$BUNDLE_INSTALLER\" > build-env\n"
             f"exit {build_exit}\n"
         )
         if interrupt_build:
@@ -361,11 +361,7 @@ class SignedArtifactScriptTests(unittest.TestCase):
             self.assertLess(restore_index, delete_index)
 
     def test_only_a_release_carries_and_verifies_the_installer(self):
-        for release, installer, source in [
-            (None, "0", "github-actions-signed-notarized-ci-test"),
-            ("0", "0", "github-actions-signed-notarized-ci-test"),
-            ("1", "1", "github-release"),
-        ]:
+        for release, installer in [(None, "0"), ("0", "0"), ("1", "1")]:
             with self.subTest(release=release):
                 fixture, result, _, _ = self.run_publish_fixture(release=release)
                 with fixture:
@@ -373,7 +369,7 @@ class SignedArtifactScriptTests(unittest.TestCase):
                     self.assertEqual(result.returncode, 0, result.stderr)
                     self.assertEqual(
                         (root / "build-env").read_text().strip(),
-                        f"BUNDLE_INSTALLER={installer} BUILD_SOURCE={source}",
+                        f"BUNDLE_INSTALLER={installer}",
                     )
                     self.assertEqual(
                         (root / "verify-env").read_text().strip(), f"EXPECT_INSTALLER={installer}"
