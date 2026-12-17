@@ -25,16 +25,6 @@ app and CLI once after the test suite passes. Release-only compiler,
 packaging, signing, or notarization errors can therefore first appear during
 publication.
 
-All macOS lanes use the `xcode-27` runner, the one Horde's macOS jobs use (macOS
-27 on Apple silicon; GitHub has no `macos-27` label), and Xcode 27.2, the newest
-Xcode it has. It has no Xcode 26, so distributable apps link the macOS 27 SDK,
-which local development builds on macOS 27 also use. Until 2026-12-17 the lanes
-used the macOS 26 runner and Xcode 26.5, so system SwiftUI controls, including
-the main sidebar, matched local development builds on macOS 26. They moved after
-GitHub stopped handing the macOS 26 runner's jobs a runner
-([Jobs GitHub never started](#jobs-github-never-started)). The `xcode-27` pool
-does the same now and then, so the label alone doesn't fix it; the re-run does.
-
 A manual run on `main` publishes the protected artifact only when
 `publish_signed_artifact` is enabled
 and the `signed-ci-artifact` environment approves the job. The protected job
@@ -204,10 +194,10 @@ CI_SWIFT_CACHE_INTEGRATION=1 python3 -m unittest discover -s scripts/ci -p 'test
 python3 scripts/ci/run_tests.py
 ```
 
-The runner expects the default `.build/debug` location. Swift 6.4's default
-build system (Swift Build) links each test target into its own
-`<target>.xctest`, and each class runs from its target's bundle; the older
-native build system's single combined bundle also works. It fails when a
+The runner expects the default `.build/debug` location. SwiftPM's Swift Build
+system links each test target into its own `<target>.xctest`, and each class
+runs from its target's bundle; the native build system's single combined bundle
+also works. It fails when a
 discovered case has no bundle of its target's name.
 The optional filter is for focused local checks; CI does not pass it.
 `scripts/dev/ci_local.sh` remains the slower clean release-path check.
