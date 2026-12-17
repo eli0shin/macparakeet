@@ -63,3 +63,7 @@ at login after the move; no further investigation, and no handling for either.
       the real `/Applications`, `~/Applications`, or home.
 - [ ] No `sudo` remains in `install.sh`.
 - [ ] Docs describe the new location.
+
+## Resolution
+
+PR #91 squash-merged as `d950e6c8` from reviewed head `6822a0c908cd697d9f1db93d835dbe629b0fed2b`. CI passed on that head, including the full test suite (the Swift job needed several re-runs before a macOS runner took it), and independent review approved it with no findings. MacParakeet now installs and updates in `~/Applications/MacParakeet.app` with no `sudo`; per Eli's decision in map `074`, a copy in `/Applications` is not detected, removed, or mentioned. Release 0.7.55 updates with the installer it shipped with, so its next update still targets `/Applications`.
