@@ -60,7 +60,12 @@ They use GitHub releases for publishing and polling updates."
 
 ## Not yet specified
 
-- Nothing open. This map stays open until the release carrying `075`
+- Ticket `078`: the `xcode-27` runner has no Xcode 26.x, so moving to it means
+  pinning Xcode 27.2 and shipping apps linked against the macOS 27 SDK,
+  reversing the rule in `scripts/ci/README.md` (commit `05ee23ce`). Asked Eli
+  (q3). The worker may open the PR with the change in its own commit; the PR
+  does not merge until he answers.
+- This map stays open until the release carrying `075`
   (`9a7e7224`) publishes.
 
 ## Out of scope
