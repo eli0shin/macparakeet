@@ -491,6 +491,33 @@ class DownloadableAppVerificationTests(unittest.TestCase):
             "scripts/ci/verify_packaged_app_launch.sh", app, extra_environment
         )
 
+    def launch_until_app_terminates(self, app):
+        # A crashing fixture can outlive a wall-clock startup window on a loaded
+        # machine, so the smoke would see it alive and pass. Replace the
+        # window's `sleep` so it ends only after the script has reaped the app,
+        # which is the crash-during-startup case this models. `ps` lists the app
+        # even as an unreaped zombie, which `pgrep` can skip, and `kill -0` keeps
+        # succeeding until the script reaps it. The bounded wait turns a fixture
+        # that never crashes into an assertion failure, not a hang.
+        shim_directory = app.parent / "launch-window-bin"
+        shim_directory.mkdir()
+        shim = shim_directory / "sleep"
+        shim.write_text(
+            "#!/bin/sh\n"
+            "polls=0\n"
+            "for pid in $(ps -A -o pid= -o ppid= | "
+            "awk -v parent=\"$PPID\" -v self=\"$$\" '$2 == parent && $1 != self {print $1}'); do\n"
+            "  while kill -0 \"$pid\" 2>/dev/null && [ \"$polls\" -lt 1000 ]; do\n"
+            f"    '{shutil.which('sleep')}' 0.01\n"
+            "    polls=$((polls + 1))\n"
+            "  done\n"
+            "done\n"
+        )
+        shim.chmod(0o755)
+        return self.launch(app, {
+            "PATH": f"{shim_directory}{os.pathsep}{os.environ['PATH']}",
+        })
+
     def test_accepts_required_helpers_and_executes_version_smokes(self):
         with tempfile.TemporaryDirectory() as directory:
             result = self.verify(self.make_app(directory))
@@ -530,7 +557,7 @@ class DownloadableAppVerificationTests(unittest.TestCase):
     def test_packaged_launch_smoke_catches_prefixed_resource_bundle_failure(self):
         with tempfile.TemporaryDirectory() as directory:
             app = self.make_app(directory, swiftpm_accessor=True)
-            result = self.launch(app)
+            result = self.launch_until_app_terminates(app)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("SwiftPM resource bundle could not load", result.stderr)
         self.assertIn("resource_bundle_accessor.swift:12", result.stderr)

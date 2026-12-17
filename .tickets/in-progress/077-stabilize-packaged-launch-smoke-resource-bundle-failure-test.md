@@ -1,5 +1,5 @@
 ---
-Assigned-To:
+Assigned-To: macparakeet@077-stabilize-packaged-launch-smoke-resource-bundle-failure-test
 Tags:
   - ready-for-agent
   - ci-reliability
@@ -40,12 +40,12 @@ longer sleeps, retries that hide the race, or weakened assertions.
 
 ## Acceptance criteria
 
-- [ ] A focused loop reproduces the false pass at a useful rate before the fix.
-- [ ] The root cause is identified with direct evidence.
-- [ ] The fix does not lengthen sleeps, retry, or weaken assertions.
-- [ ] The launch smoke still fails a packaged app whose SwiftPM resource bundle
+- [x] A focused loop reproduces the false pass at a useful rate before the fix.
+- [x] The root cause is identified with direct evidence.
+- [x] The fix does not lengthen sleeps, retry, or weaken assertions.
+- [x] The launch smoke still fails a packaged app whose SwiftPM resource bundle
       cannot load, and still passes a healthy one.
-- [ ] The focused loop passes enough repetitions after the fix to establish
+- [x] The focused loop passes enough repetitions after the fix to establish
       stability.
-- [ ] The PR records the pre-fix reproduction rate, post-fix repetitions, and
+- [x] The PR records the pre-fix reproduction rate, post-fix repetitions, and
       the proven root cause.
