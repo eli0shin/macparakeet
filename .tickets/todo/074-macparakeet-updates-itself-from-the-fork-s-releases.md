@@ -53,7 +53,12 @@ They use GitHub releases for publishing and polling updates."
 
 ## Not yet specified
 
-- Nothing open.
+- No release has been cut from the `075` merge (`9a7e7224`): CI's Swift job on
+  `main` gets no macOS runner (GitHub capacity), so `release.yml` has not run.
+  The orchestrator keeps re-running CI run `50023050885`. Asked Eli (q2)
+  whether to upload `MacParakeet.dmg.sha256` to `v0.7.54` now that the install
+  gap he accepted is open-ended, or keep waiting. Nothing is uploaded until he
+  answers. This map stays open until the release publishes.
 
 ## Out of scope
 
