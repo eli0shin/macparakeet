@@ -51,14 +51,17 @@ They use GitHub releases for publishing and polling updates."
   checksum is uploaded to an existing release, the `release.yml` change is not
   split out, and `install.sh` does not skip the checksum when it is missing.
 
+- Stuck release (Eli, answering q2 after CI on `main` got no macOS runner for
+  hours): "horde has been getting releases out no problem and getting runners.
+  what macos runner verdion are we using? try running the same version as horde
+  and add the rerun workflow". Ticket `078`. He did not approve uploading a
+  checksum to `v0.7.54`, so the earlier decision stands: nothing is uploaded
+  to an existing release.
+
 ## Not yet specified
 
-- No release has been cut from the `075` merge (`9a7e7224`): CI's Swift job on
-  `main` gets no macOS runner (GitHub capacity), so `release.yml` has not run.
-  The orchestrator keeps re-running CI run `50023050885`. Asked Eli (q2)
-  whether to upload `MacParakeet.dmg.sha256` to `v0.7.54` now that the install
-  gap he accepted is open-ended, or keep waiting. Nothing is uploaded until he
-  answers. This map stays open until the release publishes.
+- Nothing open. This map stays open until the release carrying `075`
+  (`9a7e7224`) publishes.
 
 ## Out of scope
 
@@ -71,3 +74,4 @@ They use GitHub releases for publishing and polling updates."
 - `075`: app and CLI update themselves from GitHub releases. Done, PR #87, `9a7e7224`.
 - `076`: stabilize the flaky `DevEchoAssetsTests` temp directory cleanup (flaky on `main`, reported by the `075` worker). Done, PR #89, `7efcab8c`.
 - `077`: stabilize the flaky packaged launch smoke resource-bundle failure test (flaky on `main`, reported by the `075` worker). Done, PR #88, `41c226bc`.
+- `078`: CI and release use Horde's macOS runner and re-run unacquired jobs.
