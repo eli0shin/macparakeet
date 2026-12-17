@@ -60,3 +60,7 @@ Port the Horde/AeroSpace update flow to MacParakeet:
 - [ ] The menu bar shows the ready version and Restart to update.
 - [ ] `macparakeet-cli update` works and is documented in the CLI changelog.
 - [ ] `docs/distribution.md` describes the update flow.
+
+## Resolution
+
+PR #87 squash-merged as `9a7e7224` from reviewed head `433f1f24f4d7cfb2d655db20f6e567c449f1a2c7`. CI passed on that head (the Swift job needed several re-runs because no macOS runner was available; it then ran and passed), and independent review approved it twice with no findings, before and after the rebase onto `main`. Per Eli's decision in map `074`, the plain `curl … | bash` install may fail on the missing `MacParakeet.dmg.sha256` until the first release after this merge publishes it. Not yet exercised at merge time: the signed-DMG job is skipped on pull requests, so bundling `install.sh` into a release build and the installer check in DMG verification first run on the release after merge.
