@@ -49,24 +49,17 @@ The repository-root `install.sh`:
    then swaps the two with two renames, so a running MacParakeet keeps running on the version it
    started with. It checks the signature again afterwards. No step needs `sudo` or administrator
    rights, so it works on a managed Mac whose `/Applications` isn't writable.
-7. Removes `/Applications/MacParakeet.app`, where earlier releases installed and where the DMG's
-   drag puts it, when there is one and that needs no administrator rights. It's renamed aside, then
-   deleted, so a removal stopped partway leaves no broken `MacParakeet.app`. When it can't, it
-   leaves the copy in place, says so on stderr and carries on. When MacParakeet is running from the
-   copy it removed, it says to quit it and open the `~/Applications` app.
-8. Links `~/.local/bin/macparakeet-cli` to the bundled CLI and adds `~/.local/bin` to the zsh or
+7. Links `~/.local/bin/macparakeet-cli` to the bundled CLI and adds `~/.local/bin` to the zsh or
    bash profile's `PATH` once.
 
 It never launches the app. `MACPARAKEET_VERSION` installs a given version.
 `MACPARAKEET_RELEASE_URL`, `MACPARAKEET_DOWNLOAD_URL` and `MACPARAKEET_APPLICATIONS_DIR` (the
 app's folder, `~/Applications`) point it elsewhere, `file://` URLs included.
-`MACPARAKEET_OLD_APPLICATIONS_DIR` names the folder whose copy it removes (`/Applications`), and
 `MACPARAKEET_BUNDLE_ID` exists for the tests.
 `scripts/test_install.sh` tests the install path with stand-in tools on any OS. On macOS,
 `scripts/test_install_updates.sh` tests the checks and the update modes against releases it builds
 from real, ad-hoc-signed stand-in apps in real disk images, served from `file://` URLs. Both give
-the script a temporary home and a stand-in for `/Applications`, one that isn't writable included,
-and never touch `/Applications`, `~/Applications` or the home folder.
+the script a temporary home and never touch `/Applications`, `~/Applications` or the home folder.
 
 ## Updates
 
@@ -80,11 +73,9 @@ modes:
   (`MACPARAKEET_STAGE_DIR`) and leaves the installed app alone. It downloads into a hidden partial
   folder first and renames that into place. It removes older and unfinished downloads.
 - `swap` checks the staged app's signature and version again and swaps it in for
-  `~/Applications/MacParakeet.app` as an install does. It then removes the staged folder. Like an
-  install, it removes an `/Applications` copy where it may and links
-  `~/.local/bin/macparakeet-cli` to the new app. It never needs administrator rights. The line about
-  a copy it had to leave, or a CLI link it couldn't make, goes to stderr, which
-  `macparakeet-cli update` prints.
+  `~/Applications/MacParakeet.app` as an install does. It then removes the staged folder and links
+  `~/.local/bin/macparakeet-cli` to the new app. It never needs administrator rights. A CLI link it
+  can't make doesn't fail the update; it says so on stderr, which `macparakeet-cli update` prints.
 
 **Which builds update.** Only an installed release does: a release build whose version is a plain
 `x.y.z` (not `0.0.0`), running from a `MacParakeet.app` that carries `install.sh`. The following
@@ -95,12 +86,11 @@ never check for updates, and `macparakeet-cli update` says why:
 - local `scripts/dist/build_app_bundle.sh` bundles (`0.0.0`, no `install.sh`);
 - the development CI DMG (it has no `install.sh`).
 
-Updates always go to `~/Applications/MacParakeet.app`, wherever the running copy is. An app
-running from `/Applications` updates into `~/Applications`, removes the copy it ran from when it
-may, and restarts from `~/Applications`. 0.7.55, the first release that updates itself, predates
-this and updates with the `install.sh` it carries: its next update still goes to `/Applications`
-(where that isn't writable, it fails and says to run the installer), and the update after that
-moves it.
+Updates always go to `~/Applications/MacParakeet.app`, wherever the running copy is: an app
+running from `/Applications` updates into `~/Applications` and restarts from there. 0.7.55, the
+first release that updates itself, predates this and updates with the `install.sh` it carries: its
+next update still goes to `/Applications` (where that isn't writable, it fails and says to run the
+installer), and the update after that goes to `~/Applications`.
 
 **Checks.** The app checks `releases/latest` at launch, then every hour. It looks at the clock every
 30 s and also checks at the first look after the Mac wakes: the clock that stops during sleep has

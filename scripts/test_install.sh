@@ -115,20 +115,17 @@ MOCK
 new_case() {
   CASE_DIR="$(mktemp -d "$TEST_ROOT/case.XXXXXX")"
   HOME_DIR="$CASE_DIR/home"
-  # install.sh's default, ~/Applications, which the install creates. OLD_APPLICATIONS_DIR stands in
-  # for /Applications, so no test touches the real one.
+  # install.sh's default, ~/Applications, which the install creates.
   APPLICATIONS_DIR="$HOME_DIR/Applications"
-  OLD_APPLICATIONS_DIR="$CASE_DIR/Applications"
   MOCK_DIR="$CASE_DIR/mocks"
   TEST_LOG="$CASE_DIR/log"
-  mkdir -p "$HOME_DIR" "$OLD_APPLICATIONS_DIR" "$TEST_LOG"
+  mkdir -p "$HOME_DIR" "$TEST_LOG"
   make_mocks "$MOCK_DIR"
 }
 
-# seed_install <version> [marker] [applications dir]
 seed_install() {
   local version="$1" marker="${2:-}"
-  local app="${3:-$APPLICATIONS_DIR}/MacParakeet.app"
+  local app="$APPLICATIONS_DIR/MacParakeet.app"
   mkdir -p "$app/Contents/MacOS"
   printf '%s\n' "$version" >"$app/Contents/Info.test-version"
   printf '#!/bin/bash\n' >"$app/Contents/MacOS/macparakeet-cli"
@@ -147,7 +144,6 @@ run_installer() {
     TEST_LATEST_VERSION="$TEST_LATEST_VERSION" \
     TEST_OS="${TEST_OS:-Darwin}" \
     TEST_ARCH="${TEST_ARCH:-arm64}" \
-    MACPARAKEET_OLD_APPLICATIONS_DIR="$OLD_APPLICATIONS_DIR" \
     /bin/bash "$ROOT/install.sh" 2>&1
 }
 
@@ -158,28 +154,6 @@ output="$(run_installer)"
 [[ "$(readlink "$HOME_DIR/.local/bin/macparakeet-cli")" == "$APPLICATIONS_DIR/MacParakeet.app/Contents/MacOS/macparakeet-cli" ]] || fail "CLI symlink has the wrong target"
 assert_contains "$output" "MacParakeet is not installed"
 pass "absent installation lands in ~/Applications, created, with the CLI symlink"
-
-new_case
-TEST_LATEST_VERSION="2.0.0"
-seed_install "1.9.9" "old-install" "$OLD_APPLICATIONS_DIR"
-output="$(run_installer)"
-[[ "$(cat "$APPLICATIONS_DIR/MacParakeet.app/Contents/Info.test-version")" == "2.0.0" ]] || fail "not installed in ~/Applications"
-[[ ! -e "$OLD_APPLICATIONS_DIR/MacParakeet.app" ]] || fail "the /Applications copy was not removed"
-[[ -z "$(ls -A "$OLD_APPLICATIONS_DIR")" ]] || fail "left something behind in /Applications"
-[[ "$(readlink "$HOME_DIR/.local/bin/macparakeet-cli")" == "$APPLICATIONS_DIR/MacParakeet.app/Contents/MacOS/macparakeet-cli" ]] || fail "CLI symlink has the wrong target"
-assert_contains "$output" "Removed the older copy at $OLD_APPLICATIONS_DIR/MacParakeet.app."
-pass "an /Applications install moves to ~/Applications"
-
-new_case
-TEST_LATEST_VERSION="2.0.0"
-seed_install "1.9.9" "old-install" "$OLD_APPLICATIONS_DIR"
-chmod a-w "$OLD_APPLICATIONS_DIR"
-output="$(run_installer)" || { chmod u+w "$OLD_APPLICATIONS_DIR"; fail "install failed beside a read-only /Applications: $output"; }
-chmod u+w "$OLD_APPLICATIONS_DIR"
-[[ "$(cat "$APPLICATIONS_DIR/MacParakeet.app/Contents/Info.test-version")" == "2.0.0" ]] || fail "not installed in ~/Applications"
-[[ -e "$OLD_APPLICATIONS_DIR/MacParakeet.app/old-install" ]] || fail "the read-only /Applications copy changed"
-assert_contains "$output" "Left the older copy at $OLD_APPLICATIONS_DIR/MacParakeet.app in place: removing it needs administrator rights."
-pass "a read-only /Applications copy is left in place, with a message"
 
 new_case
 TEST_LATEST_VERSION="2.0.0"

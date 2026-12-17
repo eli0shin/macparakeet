@@ -3,8 +3,7 @@
 # made here: stand-in apps of real Mach-O binaries, signed ad hoc, in real disk images, served from
 # file:// URLs. Nothing outside a temporary folder is touched: no /Applications, no ~/Applications,
 # no home, and the stand-ins carry a test bundle identifier. Each run's home is <root>/home, so the
-# app goes in <root>/home/Applications, and <root>/Applications stands in for /Applications. Needs
-# macOS (hdiutil, codesign). docs/distribution.md.
+# app goes in <root>/home/Applications. Needs macOS (hdiutil, codesign). docs/distribution.md.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -77,11 +76,10 @@ make_release() {
 run_install() {
   local root="$1" release="$2"
   shift 2
-  mkdir -p "$root/home" "$root/Applications"
+  mkdir -p "$root/home"
   env -i HOME="$root/home" TMPDIR="$root" SHELL=/bin/zsh PATH="${TEST_PATH:-/usr/bin:/bin:/usr/sbin:/sbin}" \
     MACPARAKEET_RELEASE_URL="file://$release/api/latest.json" \
     MACPARAKEET_DOWNLOAD_URL="file://$release/download" \
-    MACPARAKEET_OLD_APPLICATIONS_DIR="$root/Applications" \
     MACPARAKEET_BUNDLE_ID="$TEST_ID" \
     "$@" /bin/bash "$SCRIPT" >"$root/out" 2>&1
 }
@@ -226,58 +224,18 @@ it_swaps_only_a_validly_signed_download_of_that_version() {
   [[ "$(app_version "$root/home/Applications/MacParakeet.app")" == 9.9.8 ]] || fail "replaced the installed app"
 }
 
-# An app running from /Applications updates into ~/Applications, created, removes the copy it ran
-# from, links the CLI there, and keeps running until it restarts.
-it_moves_an_app_running_from_applications_to_home_applications() {
-  local root="$WORK/swap-move" release pid
-  mkdir -p "$root/Applications"
-  fake_app "$root/Applications" 9.9.8
+# A swap makes ~/Applications when it's missing, and links the CLI there.
+it_swaps_into_a_missing_applications_folder() {
+  local root="$WORK/swap-fresh" release
   release="$(make_release 9.9.9)"
   update stage "$root" "$release" 9.9.9 || fail "stage failed: $(cat "$root/out")"
   [[ ! -e "$root/home/Applications" ]] || fail "stage made ~/Applications"
-  "$root/Applications/MacParakeet.app/Contents/MacOS/MacParakeet" 60 &
-  pid=$!
-  update swap "$root" "$release" 9.9.9 || { kill "$pid"; fail "swap failed: $(cat "$root/out")"; }
-  kill -0 "$pid" 2>/dev/null || fail "the running process stopped"
-  kill "$pid"
-  wait "$pid" 2>/dev/null || true
+  update swap "$root" "$release" 9.9.9 || fail "swap failed: $(cat "$root/out")"
   local app="$root/home/Applications/MacParakeet.app"
   [[ "$(app_version "$app")" == 9.9.9 ]] || fail "not swapped into ~/Applications"
-  [[ ! -e "$root/Applications/MacParakeet.app" ]] || fail "kept the /Applications copy"
-  [[ -z "$(ls -A "$root/Applications")" ]] || fail "left something behind in /Applications"
   [[ "$(readlink "$root/home/.local/bin/macparakeet-cli")" == "$app/Contents/MacOS/macparakeet-cli" ]] ||
     fail "the CLI link doesn't name the ~/Applications app"
-  said "$root" "Installed MacParakeet 9.9.9 at $app." "move"
-  said "$root" "Removed the older copy at $root/Applications/MacParakeet.app." "move"
-}
-
-# A managed Mac's /Applications isn't writable: the update still lands in ~/Applications without
-# administrator rights, and leaves the copy there with a word.
-it_updates_beside_an_applications_folder_it_cant_write() {
-  local root="$WORK/swap-readonly" release
-  mkdir -p "$root/Applications"
-  fake_app "$root/Applications" 9.9.8
-  release="$(make_release 9.9.9)"
-  update stage "$root" "$release" 9.9.9 || fail "stage failed: $(cat "$root/out")"
-  chmod a-w "$root/Applications"
-  if ! update swap "$root" "$release" 9.9.9; then chmod u+w "$root/Applications"; fail "swap failed: $(cat "$root/out")"; fi
-  chmod u+w "$root/Applications"
-  local app="$root/home/Applications/MacParakeet.app"
-  [[ "$(app_version "$app")" == 9.9.9 ]] || fail "not swapped into ~/Applications"
-  [[ "$(app_version "$root/Applications/MacParakeet.app")" == 9.9.8 ]] || fail "changed the read-only copy"
-  [[ "$(readlink "$root/home/.local/bin/macparakeet-cli")" == "$app/Contents/MacOS/macparakeet-cli" ]] ||
-    fail "the CLI link doesn't name the ~/Applications app"
-  said "$root" "Left the older copy at $root/Applications/MacParakeet.app in place: removing it needs administrator rights." "read-only"
-
-  # A fresh install beside it lands in ~/Applications too.
-  local fresh="$WORK/install-readonly"
-  mkdir -p "$fresh/Applications"
-  fake_app "$fresh/Applications" 9.9.8
-  chmod a-w "$fresh/Applications"
-  if ! run_install "$fresh" "$release"; then chmod u+w "$fresh/Applications"; fail "install failed: $(cat "$fresh/out")"; fi
-  chmod u+w "$fresh/Applications"
-  [[ "$(app_version "$fresh/home/Applications/MacParakeet.app")" == 9.9.9 ]] || fail "install not in ~/Applications"
-  said "$fresh" "Left the older copy at $fresh/Applications/MacParakeet.app in place" "install read-only"
+  said "$root" "Installed MacParakeet 9.9.9 at $app." "fresh swap"
 }
 
 it_fails_a_swap_into_a_folder_it_cant_write() {
@@ -292,21 +250,6 @@ it_fails_a_swap_into_a_folder_it_cant_write() {
   said "$root" "Can't write to $root/home/Applications; set MACPARAKEET_APPLICATIONS_DIR to a folder you can." "read-only"
   [[ "$(app_version "$root/home/Applications/MacParakeet.app")" == 9.9.8 ]] || fail "replaced the installed app"
   [[ -d "$root/stage/9.9.9/MacParakeet.app" ]] || fail "lost the download"
-}
-
-# The install removes the /Applications copy MacParakeet runs from, and says to reopen it.
-it_says_to_reopen_an_app_running_from_the_removed_copy() {
-  local root="$WORK/install-running" release pid
-  mkdir -p "$root/Applications"
-  fake_app "$root/Applications" 9.9.8
-  release="$(make_release 9.9.9)"
-  "$root/Applications/MacParakeet.app/Contents/MacOS/MacParakeet" 60 &
-  pid=$!
-  run_install "$root" "$release" || { kill "$pid"; fail "install failed: $(cat "$root/out")"; }
-  kill "$pid"
-  wait "$pid" 2>/dev/null || true
-  [[ ! -e "$root/Applications/MacParakeet.app" ]] || fail "kept the /Applications copy"
-  said "$root" "MacParakeet is still running from the removed $root/Applications/MacParakeet.app: quit it and open $root/home/Applications/MacParakeet.app." "running"
 }
 
 it_needs_a_version_and_a_folder_to_update() {
@@ -326,9 +269,7 @@ run it_stages_a_release_and_leaves_the_installed_app_alone
 run it_stages_nothing_from_a_download_that_fails_its_checksum
 run it_swaps_a_staged_release_in_while_the_old_one_runs
 run it_swaps_only_a_validly_signed_download_of_that_version
-run it_moves_an_app_running_from_applications_to_home_applications
-run it_updates_beside_an_applications_folder_it_cant_write
+run it_swaps_into_a_missing_applications_folder
 run it_fails_a_swap_into_a_folder_it_cant_write
-run it_says_to_reopen_an_app_running_from_the_removed_copy
 run it_needs_a_version_and_a_folder_to_update
 echo "All $passed installer update tests passed."

@@ -37,17 +37,16 @@ Follow them:
 - An update always goes into `~/Applications`, wherever the running copy is:
   a MacParakeet running from `/Applications` updates into `~/Applications` and
   restarts from there.
-- A copy left in `/Applications` is removed when that needs no `sudo`;
-  otherwise it is left in place and the script says so, as the references do.
+- Nothing deals with an existing `/Applications` copy: no removing or detecting
+  it, no message about it, no tests or docs for it. Eli deletes
+  `/Applications/MacParakeet.app` by hand on his Macs (Eli, via the
+  orchestrator, 2026-12-17; this replaces the references' removal step).
 - `~/.local/bin/macparakeet-cli` points at the CLI in the `~/Applications` app.
 - Everything that names the install location follows: the app's and CLI's
   update code, the restart, tests, `README.md`, and `docs/distribution.md`.
 
-Find out what happens to a user's existing setup when the app moves from
-`/Applications` to `~/Applications` (macOS privacy permissions such as
-microphone, screen recording and accessibility, and launch at login) and
-report it to the orchestrator with evidence. Do not add handling for it
-without asking.
+The worker reported what it found about macOS privacy permissions and launch
+at login after the move; no further investigation, and no handling for either.
 
 ## Acceptance criteria
 
@@ -55,14 +54,12 @@ without asking.
       without `sudo`, including when `/Applications` is not writable.
 - [ ] `stage`, `swap`, and the restart work when `/Applications` is not
       writable, and the restarted app is the `~/Applications` copy.
-- [ ] An app running from `/Applications` updates into `~/Applications`; the
-      `/Applications` copy is removed when possible without `sudo`, and
-      otherwise left with a message saying so.
+- [ ] An app running from `/Applications` updates into `~/Applications` and
+      restarts from there; nothing touches or reports on the `/Applications`
+      copy.
 - [ ] The CLI link points at the `~/Applications` app after install and after
       update.
-- [ ] Installer tests cover these cases with isolated paths, including a
-      stand-in for a non-writable `/Applications`, and never touch the real
-      `/Applications`, `~/Applications`, or home.
+- [ ] Installer tests cover these cases with isolated paths and never touch
+      the real `/Applications`, `~/Applications`, or home.
 - [ ] No `sudo` remains in `install.sh`.
 - [ ] Docs describe the new location.
-- [ ] The permissions and launch-at-login findings are reported.

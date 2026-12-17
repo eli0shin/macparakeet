@@ -4,8 +4,7 @@
 #   curl -fsSL https://raw.githubusercontent.com/eli0shin/macparakeet/main/install.sh | bash
 #
 # The app goes in ~/Applications and the CLI is linked in ~/.local/bin; no step needs
-# administrator rights. A copy in /Applications, where earlier installs and the DMG put it, is removed
-# when that needs no administrator rights. docs/distribution.md.
+# administrator rights. docs/distribution.md.
 #
 # Release builds carry this script in Contents/Resources and run it for their own updates, with
 # MACPARAKEET_UPDATE set: `stage` downloads and checks MACPARAKEET_VERSION into
@@ -20,7 +19,6 @@ BUNDLE_ID="${MACPARAKEET_BUNDLE_ID:-com.macparakeet.MacParakeet}"
 MODE="${MACPARAKEET_UPDATE:-install}"
 STAGE_DIR="${MACPARAKEET_STAGE_DIR:-}"
 APPLICATIONS_DIR="${MACPARAKEET_APPLICATIONS_DIR:-${HOME}/Applications}"
-OLD_APPLICATIONS_DIR="${MACPARAKEET_OLD_APPLICATIONS_DIR:-/Applications}"
 APP_PATH="${APPLICATIONS_DIR}/MacParakeet.app"
 CLI_PATH="${APP_PATH}/Contents/MacOS/macparakeet-cli"
 BIN_DIR="${HOME}/.local/bin"
@@ -170,27 +168,6 @@ replace_app() {
   echo "Installed MacParakeet ${VERSION} at ${APP_PATH}."
 }
 
-# remove_old_app: removes the copy in /Applications, when there is one and that needs no
-# administrator rights. It's renamed aside first, so a removal stopped partway leaves no broken
-# MacParakeet.app. A copy it can't remove is left in place, with a line on stderr saying so.
-OLD_APP_PATH="${OLD_APPLICATIONS_DIR}/MacParakeet.app"
-MOVED_OUT=0
-remove_old_app() {
-  local aside="${OLD_APPLICATIONS_DIR}/.MacParakeet.app.removing.$$"
-  [[ -e "$OLD_APP_PATH" ]] || return 0
-  [[ "$(cd "$OLD_APPLICATIONS_DIR" && pwd -P)" != "$(cd "$APPLICATIONS_DIR" && pwd -P)" ]] || return 0
-  if ! mv "$OLD_APP_PATH" "$aside" 2>/dev/null; then
-    echo "Left the older copy at ${OLD_APP_PATH} in place: removing it needs administrator rights. Remove it yourself, and open MacParakeet from ${APP_PATH} from now on." >&2
-    return 0
-  fi
-  MOVED_OUT=1
-  if rm -rf "$aside" 2>/dev/null; then
-    echo "Removed the older copy at ${OLD_APP_PATH}."
-  else
-    echo "Removing the older copy at ${OLD_APP_PATH} needs administrator rights for some of it; remove what's left at ${aside} yourself." >&2
-  fi
-}
-
 # link_cli: links ~/.local/bin/macparakeet-cli to the installed app's CLI. A file there that isn't a
 # link is left alone.
 link_cli() {
@@ -238,13 +215,12 @@ case "$MODE" in
     exit 0
     ;;
   swap)
-    # Lines on stderr are notes the app and CLI pass on. The app is swapped in by now, so a CLI link
-    # it can't make is one of them, not a failed update.
+    # The app is swapped in by now, so a CLI link it can't make is a note on stderr, which the CLI
+    # passes on, not a failed update.
     STAGED="${STAGE_DIR}/${VERSION}/MacParakeet.app"
     is_version "$STAGED" || fail "${STAGED} isn't a complete, validly signed MacParakeet ${VERSION}; download it again."
     replace_app "$STAGED"
     rm -rf "${STAGE_DIR:?}/${VERSION}"
-    remove_old_app
     link_cli || true
     exit 0
     ;;
@@ -272,11 +248,6 @@ fi
 if ((INSTALL_APP)); then
   download "${TEMP_DIR}/MacParakeet.app"
   replace_app "${TEMP_DIR}/MacParakeet.app"
-fi
-remove_old_app
-# The removed copy's process keeps running, but not from a MacParakeet.app any more.
-if ((MOVED_OUT)) && pgrep -f "^${OLD_APP_PATH}/Contents/MacOS/MacParakeet( |$)" >/dev/null 2>&1; then
-  echo "MacParakeet is still running from the removed ${OLD_APP_PATH}: quit it and open ${APP_PATH}."
 fi
 
 link_cli || exit 1
