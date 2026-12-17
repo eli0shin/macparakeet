@@ -43,6 +43,41 @@ def partition(tests, workers):
     return shards
 
 
+def xctest_commands(shards, bundles, focused):
+    """One `xctest` process per shard and bundle, with the cases it must execute.
+
+    SwiftPM's native build system links every test target into one bundle; Swift 6.4's
+    default Swift Build links each into `<target>.xctest`. Discovery names each case
+    `<target>.<class>/<test>`, so each class runs from its own target's bundle.
+    """
+    by_name = {Path(bundle).stem: bundle for bundle in bundles}
+    if not bundles or len(by_name) != len(bundles):
+        raise ValueError(f"Expected uniquely named SwiftPM XCTest bundles, found {bundles}")
+    commands = []
+    for index, shard in enumerate(shards):
+        groups = defaultdict(list)
+        for test in shard:
+            target = test.split(".", 1)[0]
+            if len(bundles) == 1:
+                bundle = bundles[0]
+            elif target in by_name:
+                bundle = by_name[target]
+            else:
+                raise ValueError(f"No XCTest bundle for {test} among {bundles}")
+            groups[bundle].append(test)
+        for bundle in sorted(groups, key=str):
+            tests = groups[bundle]
+            # A focused filter may select only part of a class. Use exact case names
+            # in that mode; normal CI uses short class selectors for the full suite.
+            selectors = sorted(tests) if focused else sorted({t.split("/", 1)[0] for t in tests})
+            name = f"xctest-{index + 1}"
+            if len(bundles) > 1:
+                name += f"-{Path(bundle).stem}"
+            command = ["xcrun", "xctest", "-XCTest", ",".join(selectors), str(bundle)]
+            commands.append((name, command, len(tests)))
+    return commands
+
+
 def executed_count(output):
     matches = re.findall(r"Executed (\d+) tests?, with", output)
     return int(matches[-1]) if matches else None
@@ -99,19 +134,10 @@ def main():
         tests = [test for test in tests if re.search(args.filter, test)]
         if not tests:
             raise ValueError("Filter selected no XCTest cases")
-    bundles = list(Path(".build/debug").glob("*.xctest"))
-    if len(bundles) != 1:
-        raise ValueError(f"Expected one SwiftPM XCTest bundle, found {bundles}")
+    bundles = sorted(Path(".build/debug").glob("*.xctest"))
     shards = partition(tests, args.workers)
     (args.log_dir / "test-shards.json").write_text(json.dumps(shards, indent=2) + "\n")
-    commands = []
-    for index, shard in enumerate(shards):
-        classes = sorted({test.split("/", 1)[0] for test in shard})
-        # A focused filter may select only part of a class. Use exact case names
-        # in that mode; normal CI uses short class selectors for the full suite.
-        selectors = sorted(shard) if args.filter else classes
-        command = ["xcrun", "xctest", "-XCTest", ",".join(selectors), str(bundles[0])]
-        commands.append((f"xctest-{index + 1}", command, len(shard)))
+    commands = xctest_commands(shards, bundles, bool(args.filter))
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
         futures = [pool.submit(run_command, name, command, args.log_dir, args.timeout, count)
                    for name, command, count in commands]

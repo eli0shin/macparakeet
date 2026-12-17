@@ -1,0 +1,202 @@
+{
+  "note": "Real: PR #87's CI run 49994960751, attempt 2, re-run by hand: its Swift job again never got a runner, the second re-run.",
+  "run": {
+    "conclusion": "failure",
+    "event": "pull_request",
+    "head_branch": "075-app-and-cli-update-themselves-from-github-releases",
+    "html_url": "https://github.com/eli0shin/macparakeet/actions/runs/49994960751",
+    "id": 49994960751,
+    "name": "CI",
+    "run_attempt": 2,
+    "run_number": 338,
+    "status": "completed",
+    "workflow_id": 350385978
+  },
+  "jobs": {
+    "total_count": 3,
+    "jobs": [
+      {
+        "id": 154114955923,
+        "run_id": 49994960751,
+        "workflow_name": "CI",
+        "head_branch": "075-app-and-cli-update-themselves-from-github-releases",
+        "run_url": "https://api.github.com/repos/eli0shin/macparakeet/actions/runs/49994960751",
+        "run_attempt": 2,
+        "node_id": "CR_kwDOUNpJ1c8AAAAj4feakw",
+        "head_sha": "433f1f24f4d7cfb2d655db20f6e567c449f1a2c7",
+        "url": "https://api.github.com/repos/eli0shin/macparakeet/actions/jobs/154114955923",
+        "html_url": "https://github.com/eli0shin/macparakeet/actions/runs/49994960751/job/154114955923",
+        "status": "completed",
+        "conclusion": "cancelled",
+        "created_at": "2026-12-17T07:03:53Z",
+        "started_at": "2026-12-17T07:03:53Z",
+        "completed_at": "2026-12-17T07:18:54Z",
+        "name": "Swift 6 Build, Tests, and CLI Smoke",
+        "steps": [],
+        "check_run_url": "https://api.github.com/repos/eli0shin/macparakeet/check-runs/154114955923",
+        "labels": [
+          "macos-26"
+        ],
+        "runner_id": 0,
+        "runner_name": "",
+        "runner_group_id": 0,
+        "runner_group_name": ""
+      },
+      {
+        "id": 154114957529,
+        "run_id": 49994960751,
+        "workflow_name": "CI",
+        "head_branch": "075-app-and-cli-update-themselves-from-github-releases",
+        "run_url": "https://api.github.com/repos/eli0shin/macparakeet/actions/runs/49994960751",
+        "run_attempt": 2,
+        "node_id": "CR_kwDOUNpJ1c8AAAAj4feg2Q",
+        "head_sha": "433f1f24f4d7cfb2d655db20f6e567c449f1a2c7",
+        "url": "https://api.github.com/repos/eli0shin/macparakeet/actions/jobs/154114957529",
+        "html_url": "https://github.com/eli0shin/macparakeet/actions/runs/49994960751/job/154114957529",
+        "status": "completed",
+        "conclusion": "success",
+        "created_at": "2026-12-17T07:03:53Z",
+        "started_at": "2026-12-17T06:47:25Z",
+        "completed_at": "2026-12-17T06:47:42Z",
+        "name": "Preflight Checks and Change Classification",
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1,
+            "started_at": "2026-12-17T06:47:26Z",
+            "completed_at": "2026-12-17T06:47:27Z"
+          },
+          {
+            "name": "Run actions/checkout@v6",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 2,
+            "started_at": "2026-12-17T06:47:27Z",
+            "completed_at": "2026-12-17T06:47:30Z"
+          },
+          {
+            "name": "Check CI scripts",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 3,
+            "started_at": "2026-12-17T06:47:30Z",
+            "completed_at": "2026-12-17T06:47:36Z"
+          },
+          {
+            "name": "Check Subsystem README References",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 4,
+            "started_at": "2026-12-17T06:47:36Z",
+            "completed_at": "2026-12-17T06:47:36Z"
+          },
+          {
+            "name": "Check Installer",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 5,
+            "started_at": "2026-12-17T06:47:36Z",
+            "completed_at": "2026-12-17T06:47:39Z"
+          },
+          {
+            "name": "Classify changes",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 6,
+            "started_at": "2026-12-17T06:47:39Z",
+            "completed_at": "2026-12-17T06:47:39Z"
+          },
+          {
+            "name": "Post Run actions/checkout@v6",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 12,
+            "started_at": "2026-12-17T06:47:39Z",
+            "completed_at": "2026-12-17T06:47:39Z"
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 13,
+            "started_at": "2026-12-17T06:47:39Z",
+            "completed_at": "2026-12-17T06:47:39Z"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/eli0shin/macparakeet/check-runs/154114957529",
+        "labels": [
+          "ubuntu-latest"
+        ],
+        "runner_id": 1000010645,
+        "runner_name": "GitHub Actions 1000010645",
+        "runner_group_id": null,
+        "runner_group_name": "GitHub Actions"
+      },
+      {
+        "id": 154122352729,
+        "run_id": 49994960751,
+        "workflow_name": "CI",
+        "head_branch": "075-app-and-cli-update-themselves-from-github-releases",
+        "run_url": "https://api.github.com/repos/eli0shin/macparakeet/actions/runs/49994960751",
+        "run_attempt": 2,
+        "node_id": "CR_kwDOUNpJ1c8AAAAj4mh4WQ",
+        "head_sha": "433f1f24f4d7cfb2d655db20f6e567c449f1a2c7",
+        "url": "https://api.github.com/repos/eli0shin/macparakeet/actions/jobs/154122352729",
+        "html_url": "https://github.com/eli0shin/macparakeet/actions/runs/49994960751/job/154122352729",
+        "status": "completed",
+        "conclusion": "skipped",
+        "created_at": "2026-12-17T07:18:54Z",
+        "started_at": "2026-12-17T07:18:54Z",
+        "completed_at": "2026-12-17T07:18:54Z",
+        "name": "Build Signed and Notarized Test DMG",
+        "steps": [],
+        "check_run_url": "https://api.github.com/repos/eli0shin/macparakeet/check-runs/154122352729",
+        "labels": [
+          "macos-26"
+        ],
+        "runner_id": null,
+        "runner_name": null,
+        "runner_group_id": null,
+        "runner_group_name": null
+      }
+    ]
+  },
+  "annotations": {
+    "154114955923": [
+      {
+        "path": ".github",
+        "blob_href": "https://github.com/eli0shin/macparakeet/blob/433f1f24f4d7cfb2d655db20f6e567c449f1a2c7/.github",
+        "start_line": 1,
+        "start_column": null,
+        "end_line": 1,
+        "end_column": null,
+        "annotation_level": "failure",
+        "title": "",
+        "message": "The job was not acquired by Runner of type hosted even after multiple attempts",
+        "raw_details": ""
+      },
+      {
+        "path": ".github",
+        "blob_href": "https://github.com/eli0shin/macparakeet/blob/433f1f24f4d7cfb2d655db20f6e567c449f1a2c7/.github",
+        "start_line": 1,
+        "start_column": null,
+        "end_line": 1,
+        "end_column": null,
+        "annotation_level": "notice",
+        "title": "",
+        "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times.",
+        "raw_details": ""
+      }
+    ]
+  },
+  "newest_run_id": 49994960751,
+  "expect": {
+    "action": "rerun-failed",
+    "jobs": [
+      "Swift 6 Build, Tests, and CLI Smoke"
+    ],
+    "reason": "failed jobs"
+  }
+}

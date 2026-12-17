@@ -15,6 +15,11 @@ release with two assets:
 - `MacParakeet.dmg`: the app, with an Applications shortcut;
 - `MacParakeet.dmg.sha256`: its SHA-256, in `shasum -a 256` format.
 
+When GitHub cancels a CI or release job without ever giving it a runner, **Re-run Unacquired
+Jobs** (`.github/workflows/rerun-unacquired.yml`) re-runs it, at most twice per run. A CI re-run
+that passes on `main` leads to the release as a first-attempt pass does (`scripts/ci/README.md`
+"Jobs GitHub never started").
+
 Only a release build carries `Contents/Resources/install.sh` (`BUNDLE_INSTALLER=1` in
 `scripts/dist/build_app_bundle.sh`). `verify_signed_dmg.sh` checks that the release app carries this
 commit's `install.sh`, and that any other signed build (the manually dispatched development DMG in

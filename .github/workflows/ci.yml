@@ -61,7 +61,7 @@ jobs:
     name: Swift 6 Build, Tests, and CLI Smoke
     needs: preflight
     if: needs.preflight.outputs.code == 'true'
-    runs-on: macos-26
+    runs-on: xcode-27
     # Five minutes is the normal-PR target, not a timeout that hides slow runs.
     timeout-minutes: 20
     steps:
@@ -81,7 +81,7 @@ jobs:
           set -o pipefail
           python3 -m unittest discover -s scripts/ci -p 'test_build_cache.py' 2>&1 | tee .ci-logs/cache-integration.log
       - name: Build app, CLI, and tests with concurrency diagnostics
-        # A cold Xcode 26 build takes about nine minutes on the hosted runner.
+        # A cold Xcode 26 build took about nine minutes on the macos-26 runner.
         timeout-minutes: 12
         run: |
           set -o pipefail
@@ -126,7 +126,7 @@ jobs:
       inputs.publish_signed_artifact == true &&
       github.ref == 'refs/heads/main'
     environment: signed-ci-artifact
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v6

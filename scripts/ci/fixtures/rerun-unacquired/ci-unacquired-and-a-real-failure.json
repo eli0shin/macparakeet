@@ -1,0 +1,216 @@
+{
+  "note": "Built from main's CI run 50023050885, attempt 1, with preflight failing as well. MacParakeet's CI can't produce this today (every macOS job needs preflight), but a job that fails beside one that never started keeps its failure: only the Swift job is re-run.",
+  "run": {
+    "conclusion": "failure",
+    "event": "push",
+    "head_branch": "main",
+    "html_url": "https://github.com/eli0shin/macparakeet/actions/runs/50023050885",
+    "id": 50023050885,
+    "name": "CI",
+    "run_attempt": 1,
+    "run_number": 340,
+    "status": "completed",
+    "workflow_id": 350385978
+  },
+  "jobs": {
+    "total_count": 3,
+    "jobs": [
+      {
+        "id": 154201150047,
+        "run_id": 50023050885,
+        "workflow_name": "CI",
+        "head_branch": "main",
+        "run_url": "https://api.github.com/repos/eli0shin/macparakeet/actions/runs/50023050885",
+        "run_attempt": 1,
+        "node_id": "CR_kwDOUNpJ1c8AAAAj5xrSXw",
+        "head_sha": "9a7e7224945d4d2142887b7ab109493fcd2a35d6",
+        "url": "https://api.github.com/repos/eli0shin/macparakeet/actions/jobs/154201150047",
+        "html_url": "https://github.com/eli0shin/macparakeet/actions/runs/50023050885/job/154201150047",
+        "status": "completed",
+        "conclusion": "failure",
+        "created_at": "2026-12-17T09:41:02Z",
+        "started_at": "2026-12-17T09:41:04Z",
+        "completed_at": "2026-12-17T09:41:19Z",
+        "name": "Preflight Checks and Change Classification",
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1,
+            "started_at": "2026-12-17T09:41:05Z",
+            "completed_at": "2026-12-17T09:41:05Z"
+          },
+          {
+            "name": "Run actions/checkout@v6",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 2,
+            "started_at": "2026-12-17T09:41:05Z",
+            "completed_at": "2026-12-17T09:41:09Z"
+          },
+          {
+            "name": "Check CI scripts",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 3,
+            "started_at": "2026-12-17T09:41:09Z",
+            "completed_at": "2026-12-17T09:41:15Z"
+          },
+          {
+            "name": "Check Subsystem README References",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 4,
+            "started_at": "2026-12-17T09:41:15Z",
+            "completed_at": "2026-12-17T09:41:15Z"
+          },
+          {
+            "name": "Check Installer",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 5,
+            "started_at": "2026-12-17T09:41:15Z",
+            "completed_at": "2026-12-17T09:41:17Z"
+          },
+          {
+            "name": "Classify changes",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 6,
+            "started_at": "2026-12-17T09:41:17Z",
+            "completed_at": "2026-12-17T09:41:17Z"
+          },
+          {
+            "name": "Post Run actions/checkout@v6",
+            "status": "completed",
+            "conclusion": "failure",
+            "number": 12,
+            "started_at": "2026-12-17T09:41:17Z",
+            "completed_at": "2026-12-17T09:41:17Z"
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 13,
+            "started_at": "2026-12-17T09:41:17Z",
+            "completed_at": "2026-12-17T09:41:17Z"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/eli0shin/macparakeet/check-runs/154201150047",
+        "labels": [
+          "ubuntu-latest"
+        ],
+        "runner_id": 1000010676,
+        "runner_name": "GitHub Actions 1000010676",
+        "runner_group_id": 0,
+        "runner_group_name": "GitHub Actions"
+      },
+      {
+        "id": 154201324782,
+        "run_id": 50023050885,
+        "workflow_name": "CI",
+        "head_branch": "main",
+        "run_url": "https://api.github.com/repos/eli0shin/macparakeet/actions/runs/50023050885",
+        "run_attempt": 1,
+        "node_id": "CR_kwDOUNpJ1c8AAAAj5x187g",
+        "head_sha": "9a7e7224945d4d2142887b7ab109493fcd2a35d6",
+        "url": "https://api.github.com/repos/eli0shin/macparakeet/actions/jobs/154201324782",
+        "html_url": "https://github.com/eli0shin/macparakeet/actions/runs/50023050885/job/154201324782",
+        "status": "completed",
+        "conclusion": "cancelled",
+        "created_at": "2026-12-17T09:41:19Z",
+        "started_at": "2026-12-17T09:41:19Z",
+        "completed_at": "2026-12-17T09:56:20Z",
+        "name": "Swift 6 Build, Tests, and CLI Smoke",
+        "steps": [],
+        "check_run_url": "https://api.github.com/repos/eli0shin/macparakeet/check-runs/154201324782",
+        "labels": [
+          "macos-26"
+        ],
+        "runner_id": 0,
+        "runner_name": "",
+        "runner_group_id": 0,
+        "runner_group_name": ""
+      },
+      {
+        "id": 154210649865,
+        "run_id": 50023050885,
+        "workflow_name": "CI",
+        "head_branch": "main",
+        "run_url": "https://api.github.com/repos/eli0shin/macparakeet/actions/runs/50023050885",
+        "run_attempt": 1,
+        "node_id": "CR_kwDOUNpJ1c8AAAAj56vHCQ",
+        "head_sha": "9a7e7224945d4d2142887b7ab109493fcd2a35d6",
+        "url": "https://api.github.com/repos/eli0shin/macparakeet/actions/jobs/154210649865",
+        "html_url": "https://github.com/eli0shin/macparakeet/actions/runs/50023050885/job/154210649865",
+        "status": "completed",
+        "conclusion": "skipped",
+        "created_at": "2026-12-17T09:56:20Z",
+        "started_at": "2026-12-17T09:56:20Z",
+        "completed_at": "2026-12-17T09:56:20Z",
+        "name": "Build Signed and Notarized Test DMG",
+        "steps": [],
+        "check_run_url": "https://api.github.com/repos/eli0shin/macparakeet/check-runs/154210649865",
+        "labels": [
+          "macos-26"
+        ],
+        "runner_id": null,
+        "runner_name": null,
+        "runner_group_id": null,
+        "runner_group_name": null
+      }
+    ]
+  },
+  "annotations": {
+    "154201324782": [
+      {
+        "path": ".github",
+        "blob_href": "https://github.com/eli0shin/macparakeet/blob/9a7e7224945d4d2142887b7ab109493fcd2a35d6/.github",
+        "start_line": 1,
+        "start_column": null,
+        "end_line": 1,
+        "end_column": null,
+        "annotation_level": "failure",
+        "title": "",
+        "message": "The job was not acquired by Runner of type hosted even after multiple attempts",
+        "raw_details": ""
+      },
+      {
+        "path": ".github",
+        "blob_href": "https://github.com/eli0shin/macparakeet/blob/9a7e7224945d4d2142887b7ab109493fcd2a35d6/.github",
+        "start_line": 1,
+        "start_column": null,
+        "end_line": 1,
+        "end_column": null,
+        "annotation_level": "notice",
+        "title": "",
+        "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times.",
+        "raw_details": ""
+      }
+    ],
+    "154201150047": [
+      {
+        "path": ".github",
+        "blob_href": "https://github.com/eli0shin/macparakeet/blob/9a7e7224945d4d2142887b7ab109493fcd2a35d6/.github",
+        "start_line": 1,
+        "start_column": null,
+        "end_line": 1,
+        "end_column": null,
+        "annotation_level": "failure",
+        "title": "",
+        "message": "Process completed with exit code 1.",
+        "raw_details": ""
+      }
+    ]
+  },
+  "newest_run_id": 50023050885,
+  "expect": {
+    "action": "rerun-jobs",
+    "jobs": [
+      "Swift 6 Build, Tests, and CLI Smoke"
+    ],
+    "reason": "`Preflight Checks and Change Classification` (failure) stays"
+  }
+}

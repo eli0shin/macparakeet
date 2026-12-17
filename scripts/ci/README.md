@@ -17,16 +17,13 @@ The workflow runs:
 | `test_suite` | Code/input changes | One full Swift 6 app/CLI/test build with WhisperKit; all XCTest and Swift Testing cases; debug CLI smoke; informational format lint |
 | `signed_test_dmg` | Explicit manual request on `main`, after protected-environment approval | Build, Developer ID sign, notarize, staple, verify, and upload a seven-day CI test DMG |
 | `Build, Sign, and Publish GitHub Release` | Successful trusted `main` push CI with shipping changes | Derive the next tag, build, sign, notarize, verify, then publish `MacParakeet.dmg` on GitHub Releases |
+| `Re-run jobs that never started` | A CI or release run that finishes without passing | Re-runs its jobs that GitHub cancelled without ever giving them a runner ([Jobs GitHub never started](#jobs-github-never-started)) |
 
 PR CI does not compile an unused optimized Release product or fixture app bundle.
 The protected publication workflow builds and verifies the actual distributable
 app and CLI once after the test suite passes. Release-only compiler,
 packaging, signing, or notarization errors can therefore first appear during
 publication.
-
-All macOS lanes use the macOS 26 runner and Xcode 26.5. Distributable apps must
-link the macOS 26 SDK so system SwiftUI controls, including the main sidebar,
-have the same appearance as local development builds on macOS 26.
 
 A manual run on `main` publishes the protected artifact only when
 `publish_signed_artifact` is enabled
@@ -69,6 +66,57 @@ planning.
 
 Default debug and production dependencies still include WhisperKit. Product
 behavior and the product regression suite are unchanged.
+
+## Jobs GitHub never started
+
+GitHub's arm64 macOS pool sometimes never hands a queued job a runner, and cancels it about 15
+minutes later with zero steps and the annotation "The job was not acquired by Runner of type
+hosted even after multiple attempts". From about 06:45 UTC on 2026-12-17 every macOS job did:
+PR #87's CI run 49994960751 (attempts 1-6) and `main`'s CI runs 49995332810 and 50023050885
+(every attempt). The release runs only after CI passes on `main`, so none was cut. Horde has
+the same problem and the same remedy (Horde's `docs/ci.md` "Jobs GitHub never started");
+`rerun-unacquired.yml` and `rerun_unacquired.py` are ported from it.
+
+They're re-run automatically when a CI or Publish GitHub Release run finishes without passing,
+on PRs and `main` alike:
+
+- **Only a job that never started counts**: cancelled, with no runner, no steps, and that
+  annotation. A job that ran and failed, or was cancelled for anything else (a newer push's
+  concurrency, a person, a timeout), never starts a re-run, and the run stays as it is.
+- **Re-run failed jobs**, as the button does, when every failed job is one that never started.
+  When another job failed as well, only the jobs that never started are re-run (each with its
+  dependents), so the real failure stays.
+- **At most twice per run.** Attempts 1 and 2 may be re-run; attempt 3 is left failed.
+- **Not over a newer run.** A CI re-run joins its concurrency group and would cancel a newer
+  push's run, and a release re-run would plan and tag from an older `main`, so neither is re-run
+  once a newer run of its workflow has started on the branch for the same event.
+- **A skipped run isn't newer.** This is the one rule Horde doesn't have. Every CI completion,
+  a PR's included, starts a Publish GitHub Release run that GitHub records on `main`, and all but
+  a successful `main` push's skip their job. On 2026-12-17 one arrived about every 35 minutes, so
+  taking the newest of them would leave a stuck release un-re-run almost every time. A release
+  run that waits in the release's concurrency group is cancelled before it has a job when
+  another arrives (run 34539992402 on 2026-09-10), so a run cancelled with no jobs isn't newer
+  either. Only a run that had a job, one that could plan and publish a newer commit, counts.
+  Horde's release jobs run inside its `version` workflow, which only a push starts, so it never
+  meets this.
+- **It waits for its own attempt.** GitHub may not start this workflow again for an attempt that
+  `GITHUB_TOKEN` started. It waits for that attempt to finish (up to 130 minutes, looking every
+  minute) and looks at it the same way, which is how a second re-run happens. Runs of it for the
+  same run take turns, so if GitHub does start it for that attempt, that run finds the attempt
+  already handled.
+- **The job summary says what it did**: each job that never started, with its annotation, and what
+  it re-ran, or why it re-ran nothing.
+
+A CI re-run that passes on `main` still leads to the release: GitHub starts `workflow_run`
+workflows when an attempt that `GITHUB_TOKEN` re-ran completes. In Horde, CI run 49880540176's
+attempt 2, re-run by `github-actions[bot]`, finished at 19:30:54 on 2026-12-16, and its
+`workflow_run` workflow started at 19:30:58. The re-run keeps the run's `push` event and commit,
+so Publish GitHub Release accepts it as a first-attempt success.
+
+A workflow that starts on another run always runs from `main`, so a change to it takes effect
+once merged and can't be tried on a PR; `test_rerun_unacquired.py` and its recorded runs in
+`fixtures/rerun-unacquired/` take its place. `python3 scripts/ci/rerun_unacquired.py plan FILE`
+prints what it would do with one of them.
 
 ## Compiled SwiftPM cache
 
@@ -114,7 +162,7 @@ thousands of times. `run_tests.py` instead:
 
 1. Discovers XCTest cases from the already-built package with SwiftPM.
 2. Assigns whole classes to three groups, balancing case counts deterministically.
-3. Runs each group in one `xcrun xctest` process, concurrently.
+3. Runs each group in one `xcrun xctest` process per test bundle, `workers` at a time.
 4. Requires each group's executed count to equal its discovered case count.
 5. Runs native Swift Testing separately once, through SwiftPM.
 
@@ -146,8 +194,11 @@ CI_SWIFT_CACHE_INTEGRATION=1 python3 -m unittest discover -s scripts/ci -p 'test
 python3 scripts/ci/run_tests.py
 ```
 
-The runner expects the default `.build/debug` location and one SwiftPM XCTest
-bundle. It fails if the package changes to produce a different bundle layout.
+The runner expects the default `.build/debug` location. SwiftPM's Swift Build
+system links each test target into its own `<target>.xctest`, and each class
+runs from its target's bundle; the native build system's single combined bundle
+also works. It fails when a
+discovered case has no bundle of its target's name.
 The optional filter is for focused local checks; CI does not pass it.
 `scripts/dev/ci_local.sh` remains the slower clean release-path check.
 

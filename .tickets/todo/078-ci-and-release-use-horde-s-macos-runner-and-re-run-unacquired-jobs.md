@@ -1,5 +1,5 @@
 ---
-Assigned-To:
+Assigned-To: macparakeet@078-ci-and-release-use-horde-s-macos-runner-and-re-run-unacquired-jobs
 Tags:
   - ready-for-agent
   - ci-reliability

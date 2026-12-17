@@ -81,14 +81,19 @@ let package = Package(name: "CacheProbe",
 ''')
             source = root / "Sources/CacheProbe/main.swift"
             source.write_text('import CacheDependency\nprint(dependencyValue() + " app-v1")\n')
-            build = ["swift", "build", "--cache-path", str(base / "swiftpm-cache")]
+            # Verbose output lists each compiler invocation. Swift 6.4's default
+            # Swift Build system prints no "Compiling" lines and keeps objects
+            # under .build/out, so neither the log text nor the path is relied on.
+            build = ["swift", "build", "-v", "--cache-path", str(base / "swiftpm-cache")]
+            compiles_dependency = "-module-name CacheDependency "
             cold = run(build)
-            self.assertIn("Compiling CacheDependency", cold)
+            self.assertIn(compiles_dependency, cold)
             binary = root / ".build/debug/CacheProbe"
             self.assertEqual(run([str(binary)]).strip(), "dependency-v1 app-v1")
-            objects = list((root / ".build/debug/CacheDependency.build").glob("*.o"))
+            objects = [p for p in (root / ".build").rglob("*.o")
+                       if "CacheDependency" in p.relative_to(root / ".build").as_posix()]
             self.assertTrue(objects)
-            stamps = {p.name: p.stat().st_mtime_ns for p in objects}
+            stamps = {str(p): p.stat().st_mtime_ns for p in objects}
 
             # Archive/extract preserves build and dependency mtimes. Unlike a
             # source-time restoration scheme, checked-in source remains fresh.
@@ -100,11 +105,12 @@ let package = Package(name: "CacheProbe",
             shutil.rmtree(root / ".build")
             run([tar, "-xf", str(archive)])
             source.write_text('import CacheDependency\nprint(dependencyValue() + " app-v2")\n')
-            restored = {p.name: p.stat().st_mtime_ns for p in objects}
+            restored = {str(p): p.stat().st_mtime_ns for p in objects}
             self.assertEqual(stamps, restored, "Archive must preserve object mtimes exactly")
             warm = run(build)
-            self.assertNotIn("Compiling CacheDependency", warm)
-            self.assertEqual({p.name: p.stat().st_mtime_ns for p in objects}, restored)
+            self.assertIn("-module-name CacheProbe ", warm)
+            self.assertNotIn(compiles_dependency, warm)
+            self.assertEqual({str(p): p.stat().st_mtime_ns for p in objects}, restored)
             self.assertEqual(run([str(binary)]).strip(), "dependency-v1 app-v2")
             print("Restored SwiftPM state: dependency objects reused; changed source executed as app-v2")
 

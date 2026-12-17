@@ -17,7 +17,7 @@ from unittest.mock import patch
 
 from classify_changes import classify, main as classify_main
 from plan_github_release import make_plan, next_tag, repository_plan
-from run_tests import executed_count, parse_tests, partition, run_command
+from run_tests import executed_count, parse_tests, partition, run_command, xctest_commands
 
 
 class ClassificationTests(unittest.TestCase):
@@ -706,6 +706,40 @@ class ShardingTests(unittest.TestCase):
         self.assertEqual(partition(["M.C/a", "M.C/b"], 8), [["M.C/a", "M.C/b"]])
         with self.assertRaises(ValueError):
             partition(["M.C/a"], 0)
+
+    def test_one_combined_bundle_runs_each_shard_in_one_process(self):
+        shards = [["CLITests.A/a", "AppTests.B/b", "AppTests.B/c"], ["AppTests.C/d"]]
+        bundle = Path(".build/debug/PackageTests.xctest")
+        self.assertEqual(xctest_commands(shards, [bundle], focused=False), [
+            ("xctest-1", ["xcrun", "xctest", "-XCTest", "AppTests.B,CLITests.A", str(bundle)], 3),
+            ("xctest-2", ["xcrun", "xctest", "-XCTest", "AppTests.C", str(bundle)], 1),
+        ])
+
+    def test_each_class_runs_from_its_own_targets_bundle(self):
+        shards = [["CLITests.A/a", "AppTests.B/b", "AppTests.B/c"], ["AppTests.C/d"]]
+        app = Path(".build/debug/AppTests.xctest")
+        cli = Path(".build/debug/CLITests.xctest")
+        commands = xctest_commands(shards, [app, cli], focused=False)
+        self.assertEqual(commands, [
+            ("xctest-1-AppTests", ["xcrun", "xctest", "-XCTest", "AppTests.B", str(app)], 2),
+            ("xctest-1-CLITests", ["xcrun", "xctest", "-XCTest", "CLITests.A", str(cli)], 1),
+            ("xctest-2-AppTests", ["xcrun", "xctest", "-XCTest", "AppTests.C", str(app)], 1),
+        ])
+        self.assertEqual(sum(count for _, _, count in commands), 4)
+
+    def test_focused_runs_select_exact_cases_per_bundle(self):
+        app = Path("AppTests.xctest")
+        cli = Path("CLITests.xctest")
+        commands = xctest_commands([["AppTests.B/c", "CLITests.A/a", "AppTests.B/b"]],
+                                   [app, cli], focused=True)
+        self.assertEqual([command[3] for _, command, _ in commands],
+                         ["AppTests.B/b,AppTests.B/c", "CLITests.A/a"])
+
+    def test_a_case_without_its_bundle_fails_closed(self):
+        for bundles in ([], [Path("AppTests.xctest"), Path("OtherTests.xctest")],
+                        [Path("a/AppTests.xctest"), Path("b/AppTests.xctest")]):
+            with self.subTest(bundles=bundles), self.assertRaises(ValueError):
+                xctest_commands([["CLITests.A/a"]], bundles, focused=False)
 
     def test_last_summary_counts_skips_and_single_test(self):
         self.assertEqual(executed_count(
