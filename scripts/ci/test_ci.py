@@ -39,7 +39,8 @@ class ClassificationTests(unittest.TestCase):
         for path in ["Package.swift", "Package.resolved", ".github/workflows/ci.yml",
                      "scripts/ci/run_tests.py", "scripts/dist/build_app_bundle.sh",
                      "Assets/icon.png", "Sources/App/Resources/file.json",
-                     "App.xcodeproj/project.pbxproj", "App.entitlements", "Info.plist"]:
+                     "App.xcodeproj/project.pbxproj", "App.entitlements", "Info.plist",
+                     "install.sh"]:
             with self.subTest(path=path):
                 result = classify([path])
                 self.assertTrue(result["code"])
@@ -49,13 +50,13 @@ class ClassificationTests(unittest.TestCase):
         shipping = [
             "Sources/Core.swift", "Package.swift", "Package.resolved", "Assets/icon.png",
             "scripts/dist/build_app_bundle.sh", "Example/Resources/file.json",
-            "Info.plist", "App.entitlements", "Config.xcconfig",
+            "Info.plist", "App.entitlements", "Config.xcconfig", "install.sh",
         ]
         non_shipping = [
             "Tests/test.swift", ".tickets/todo/030.md", "docs/schema.json",
             "plans/plan.txt", "spec/data.json", "benchmarks/result.json",
             ".github/workflows/release.yml", "scripts/ci/run_tests.py",
-            "scripts/dev/check.sh", "Sources/Core/README.md",
+            "scripts/dev/check.sh", "Sources/Core/README.md", "scripts/test_install_updates.sh",
         ]
         for path in shipping:
             with self.subTest(path=path):
@@ -257,7 +258,7 @@ class InterruptedReleaseRecoveryTests(unittest.TestCase):
 
 class SignedArtifactScriptTests(unittest.TestCase):
     def run_publish_fixture(self, build_exit=0, missing_input=None,
-                            invalid_certificate=False, interrupt_build=False):
+                            invalid_certificate=False, interrupt_build=False, release=None):
         temporary_directory = tempfile.TemporaryDirectory(prefix="signed artifact fixture ")
         root = Path(temporary_directory.name)
         (root / "scripts/ci").mkdir(parents=True)
@@ -286,13 +287,19 @@ class SignedArtifactScriptTests(unittest.TestCase):
         xcrun.write_text("#!/bin/sh\nexit 0\n")
         xcrun.chmod(0o755)
 
-        build_body = f"#!/bin/sh\nexit {build_exit}\n"
+        build_body = (
+            "#!/bin/sh\n"
+            "echo \"BUNDLE_INSTALLER=$BUNDLE_INSTALLER\" > build-env\n"
+            f"exit {build_exit}\n"
+        )
         if interrupt_build:
             build_body = "#!/bin/sh\nkill -TERM \"$PPID\"\nsleep 1\nexit 0\n"
         for path, body in [
             (root / "scripts/dist/build_app_bundle.sh", build_body),
             (root / "scripts/dist/sign_notarize.sh", "#!/bin/sh\nexit 0\n"),
-            (root / "scripts/ci/verify_signed_dmg.sh", "#!/bin/sh\ntouch dist/MacParakeet.dmg\n"),
+            (root / "scripts/ci/verify_signed_dmg.sh",
+             "#!/bin/sh\necho \"EXPECT_INSTALLER=$EXPECT_INSTALLER\" > verify-env\n"
+             "touch dist/MacParakeet.dmg\n"),
         ]:
             path.write_text(body)
             path.chmod(0o755)
@@ -318,6 +325,8 @@ class SignedArtifactScriptTests(unittest.TestCase):
             "NOTARY_APPLE_ID": "fixture@example.com",
             "NOTARY_APP_SPECIFIC_PASSWORD": "fixture-notary-password",
         })
+        if release is not None:
+            environment["SIGNED_ARTIFACT_RELEASE"] = release
         if missing_input:
             environment.pop(missing_input)
         if invalid_certificate:
@@ -350,6 +359,28 @@ class SignedArtifactScriptTests(unittest.TestCase):
             delete_index = next(index for index, command in enumerate(commands)
                                 if command[:1] == ["delete-keychain"])
             self.assertLess(restore_index, delete_index)
+
+    def test_only_a_release_carries_and_verifies_the_installer(self):
+        for release, installer in [(None, "0"), ("0", "0"), ("1", "1")]:
+            with self.subTest(release=release):
+                fixture, result, _, _ = self.run_publish_fixture(release=release)
+                with fixture:
+                    root = Path(fixture.name)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(
+                        (root / "build-env").read_text().strip(),
+                        f"BUNDLE_INSTALLER={installer}",
+                    )
+                    self.assertEqual(
+                        (root / "verify-env").read_text().strip(), f"EXPECT_INSTALLER={installer}"
+                    )
+
+    def test_release_flag_must_be_zero_or_one(self):
+        fixture, result, commands, _ = self.run_publish_fixture(release="yes")
+        with fixture:
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("SIGNED_ARTIFACT_RELEASE must be 0 or 1.", result.stderr)
+            self.assertEqual(commands, [])
 
     def test_build_failure_restores_original_search_list_before_deleting_keychain(self):
         fixture, result, commands, original_keychains = self.run_publish_fixture(build_exit=23)

@@ -1,5 +1,5 @@
 ---
-Assigned-To:
+Assigned-To: macparakeet@075-app-and-cli-update-themselves-from-github-releases
 Tags:
   - ready-for-agent
 Parent: 074-macparakeet-updates-itself-from-the-fork-s-releases

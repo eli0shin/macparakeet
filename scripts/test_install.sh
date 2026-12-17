@@ -41,22 +41,47 @@ MOCK
   cat >"$directory/curl" <<'MOCK'
 #!/bin/bash
 printf '%s\n' "$*" >>"$TEST_LOG/curl"
-if [[ "$*" == *"releases/latest/download/MacParakeet.dmg"* ]]; then
-  while (($#)); do
-    if [[ "$1" == "-o" ]]; then
-      : >"$2"
-      exit 0
-    fi
-    shift
-  done
-  exit 1
-fi
-printf 'https://github.com/eli0shin/macparakeet/releases/tag/v%s' "$TEST_LATEST_VERSION"
+url=""
+output=""
+while (($#)); do
+  case "$1" in
+    -o) output="$2"; shift ;;
+    -H) shift ;;
+    -*) ;;
+    *) url="$1" ;;
+  esac
+  shift
+done
+[[ -n "$output" ]] || exit 1
+case "$url" in
+  */releases/latest) printf '{"tag_name": "v%s"}\n' "$TEST_LATEST_VERSION" >"$output" ;;
+  */download/v"$TEST_LATEST_VERSION"/MacParakeet.dmg) printf 'dmg' >"$output" ;;
+  */download/v"$TEST_LATEST_VERSION"/MacParakeet.dmg.sha256)
+    printf '%s  MacParakeet.dmg\n' "$(printf 'dmg' | shasum -a 256 | awk '{ print $1 }')" >"$output"
+    ;;
+  *) exit 22 ;;
+esac
 MOCK
 
-  cat >"$directory/defaults" <<'MOCK'
+  cat >"$directory/plutil" <<'MOCK'
 #!/bin/bash
-cat "${2}.test-version"
+key="$2"
+file="${!#}"
+case "$file" in
+  *.json) sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' "$file" ;;
+  *)
+    case "$key" in
+      CFBundleShortVersionString) cat "$(dirname "$file")/Info.test-version" ;;
+      CFBundleIdentifier) echo com.macparakeet.MacParakeet ;;
+      *) exit 1 ;;
+    esac
+    ;;
+esac
+MOCK
+
+  cat >"$directory/codesign" <<'MOCK'
+#!/bin/bash
+exit 0
 MOCK
 
   cat >"$directory/hdiutil" <<'MOCK'
@@ -74,7 +99,8 @@ if [[ "$1" == "attach" ]]; then
   mkdir -p "$app/Contents/MacOS"
   printf '%s\n' "$TEST_LATEST_VERSION" >"$app/Contents/Info.test-version"
   printf '#!/bin/bash\n' >"$app/Contents/MacOS/macparakeet-cli"
-  chmod +x "$app/Contents/MacOS/macparakeet-cli"
+  printf '#!/bin/bash\n' >"$app/Contents/MacOS/MacParakeet"
+  chmod +x "$app/Contents/MacOS/macparakeet-cli" "$app/Contents/MacOS/MacParakeet"
 fi
 MOCK
 

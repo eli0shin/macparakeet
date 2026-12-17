@@ -98,6 +98,9 @@ jobs:
       - name: CLI Contract Smoke
         timeout-minutes: 1
         run: bash scripts/ci/cli_smoke.sh .build/debug/macparakeet-cli
+      - name: Installer Checks and Update Modes
+        timeout-minutes: 5
+        run: bash scripts/test_install_updates.sh
       - name: Swift Format Lint (informational)
         continue-on-error: true
         timeout-minutes: 3

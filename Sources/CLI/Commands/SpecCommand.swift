@@ -1057,6 +1057,14 @@ private extension CLISpecCommand {
             output: "Human-readable submission progress."
         ),
         CLISpecCommand(
+            ["update"],
+            summary:
+                "Update MacParakeet and this CLI to the latest GitHub release and restart a running MacParakeet on it. Installed releases only.",
+            readOnly: false,
+            jsonMode: "none",
+            output: "Human-readable result on stdout; progress and notes on stderr."
+        ),
+        CLISpecCommand(
             ["meetings", "list"],
             summary: "List recent meeting recordings.",
             options: [

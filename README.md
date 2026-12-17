@@ -130,7 +130,7 @@ Cohere is the most accurate on-device engine in this benchmark, but its statisti
 
 ## Get it
 
-**Install or update:** Run the installer on an Apple Silicon Mac. It installs the latest release in `/Applications`, configures the bundled CLI, and does not replace an equal or newer installed version.
+**Install or update:** Run the installer on an Apple Silicon Mac. It installs the latest release in `/Applications`, configures the bundled CLI, and does not replace an equal or newer installed version. After that, MacParakeet keeps itself current: it downloads new releases in the background, and the menu bar's **Restart to update** or `macparakeet-cli update` installs them ([docs/distribution.md](docs/distribution.md)).
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/eli0shin/macparakeet/main/install.sh | bash

@@ -1,25 +1,70 @@
 #!/bin/bash
+# Installs or updates MacParakeet (eli0shin/macparakeet) from its latest GitHub Release:
+#
+#   curl -fsSL https://raw.githubusercontent.com/eli0shin/macparakeet/main/install.sh | bash
+#
+# The app goes in /Applications and the CLI is linked in ~/.local/bin. docs/distribution.md.
+#
+# Release builds carry this script in Contents/Resources and run it for their own updates, with
+# MACPARAKEET_UPDATE set: `stage` downloads and checks MACPARAKEET_VERSION into
+# MACPARAKEET_STAGE_DIR/<version>, leaving the installed app alone, and `swap` checks that download
+# again and swaps it in. docs/distribution.md "Updates".
 set -euo pipefail
 
 REPO="eli0shin/macparakeet"
+RELEASE_URL="${MACPARAKEET_RELEASE_URL:-https://api.github.com/repos/${REPO}/releases/latest}"
+DOWNLOAD_URL="${MACPARAKEET_DOWNLOAD_URL:-https://github.com/${REPO}/releases/download}"
+BUNDLE_ID="${MACPARAKEET_BUNDLE_ID:-com.macparakeet.MacParakeet}"
+MODE="${MACPARAKEET_UPDATE:-install}"
+STAGE_DIR="${MACPARAKEET_STAGE_DIR:-}"
 APPLICATIONS_DIR="${MACPARAKEET_APPLICATIONS_DIR:-/Applications}"
 APP_PATH="${APPLICATIONS_DIR}/MacParakeet.app"
 CLI_PATH="${APP_PATH}/Contents/MacOS/macparakeet-cli"
 BIN_DIR="${HOME}/.local/bin"
 CLI_LINK="${BIN_DIR}/macparakeet-cli"
+DMG_NAME="MacParakeet.dmg"
+VERSION_PATTERN='^[0-9]+(\.[0-9]+)*$'
+
+fail() {
+  echo "$*" >&2
+  exit 1
+}
+
+case "$MODE" in
+  install) ;;
+  stage | swap)
+    [[ -n "${MACPARAKEET_VERSION:-}" && -n "$STAGE_DIR" ]] ||
+      fail "MACPARAKEET_UPDATE=${MODE} needs MACPARAKEET_VERSION and MACPARAKEET_STAGE_DIR."
+    ;;
+  *) fail "MACPARAKEET_UPDATE is \"${MODE}\": stage, swap, or unset." ;;
+esac
 
 OS="$(uname -s)"
 ARCH="$(uname -m)"
 if [[ "$OS" != "Darwin" || "$ARCH" != "arm64" ]]; then
-  echo "Unsupported system: MacParakeet requires Apple Silicon macOS (found ${OS} ${ARCH})." >&2
-  exit 1
+  fail "Unsupported system: MacParakeet requires Apple Silicon macOS (found ${OS} ${ARCH})."
 fi
+
+TEMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/macparakeet-install.XXXXXX")"
+MOUNT_DIR="${TEMP_DIR}/mount"
+MOUNTED=0
+PARTIAL_DIR=""
+cleanup() {
+  if ((MOUNTED)); then
+    hdiutil detach "$MOUNT_DIR" -quiet -force 2>/dev/null || true
+  fi
+  rm -rf "$TEMP_DIR"
+  if [[ -n "$PARTIAL_DIR" ]]; then
+    rm -rf "$PARTIAL_DIR"
+  fi
+}
+trap cleanup EXIT
 
 version_greater_than() {
   local left="${1#v}" right="${2#v}" index left_part right_part
   local -a left_parts right_parts
 
-  [[ "$left" =~ ^[0-9]+(\.[0-9]+)*$ && "$right" =~ ^[0-9]+(\.[0-9]+)*$ ]] || return 2
+  [[ "$left" =~ $VERSION_PATTERN && "$right" =~ $VERSION_PATTERN ]] || return 2
   IFS=. read -r -a left_parts <<<"$left"
   IFS=. read -r -a right_parts <<<"$right"
 
@@ -36,29 +81,158 @@ version_greater_than() {
   return 1
 }
 
-LATEST_URL="$(curl -fsSL -o /dev/null -w '%{url_effective}' "https://github.com/${REPO}/releases/latest")"
-LATEST_VERSION="${LATEST_URL##*/}"
-LATEST_VERSION="${LATEST_VERSION#v}"
-if [[ ! "$LATEST_VERSION" =~ ^[0-9]+(\.[0-9]+)*$ ]]; then
-  echo "Could not resolve the latest MacParakeet release version." >&2
-  exit 1
+# The GitHub CLI's token, when gh is installed and logged in, for GitHub's API only. It goes to no
+# process's arguments and nowhere on disk.
+github_token() {
+  [[ "$RELEASE_URL" == https://api.github.com/* ]] || return 0
+  command -v gh >/dev/null 2>&1 || return 0
+  local token
+  token="$(GH_PROMPT_DISABLED=1 GH_NO_UPDATE_NOTIFIER=1 gh auth token --hostname github.com 2>/dev/null)" ||
+    return 0
+  if [[ "$token" =~ ^[[:graph:]]+$ ]]; then
+    printf '%s\n' "$token"
+  fi
+}
+
+# GitHub allows 60 API requests an hour without a token. A token GitHub refuses (curl exits 22) is
+# dropped and the request made again without it.
+read_release() {
+  local token status=0
+  token="$(github_token)"
+  if [[ -n "$token" ]]; then
+    printf 'Authorization: Bearer %s\n' "$token" |
+      curl -fsSL -H 'Accept: application/vnd.github+json' -H @- "$RELEASE_URL" -o "${TEMP_DIR}/release.json" ||
+      status=$?
+    [[ "$status" == 22 ]] || return "$status"
+  fi
+  curl -fsSL -H 'Accept: application/vnd.github+json' "$RELEASE_URL" -o "${TEMP_DIR}/release.json"
+}
+
+info_value() {
+  plutil -extract "$2" raw -o - "$1/Contents/Info.plist" 2>/dev/null
+}
+
+# This release's MacParakeet, whole and validly signed.
+is_version() {
+  [[ -x "$1/Contents/MacOS/MacParakeet" && -x "$1/Contents/MacOS/macparakeet-cli" ]] || return 1
+  [[ "$(info_value "$1" CFBundleIdentifier)" == "$BUNDLE_ID" ]] || return 1
+  [[ "$(info_value "$1" CFBundleShortVersionString)" == "$VERSION" ]] || return 1
+  codesign --verify --deep --strict "$1" 2>/dev/null
+}
+
+# download <destination>: downloads the release's DMG and its checksum, checks both, and copies
+# the checked app out to <destination>.
+download() {
+  local base="${DOWNLOAD_URL}/v${VERSION}" want have
+  echo "Downloading MacParakeet ${VERSION}."
+  curl -fsSL "${base}/${DMG_NAME}" -o "${TEMP_DIR}/${DMG_NAME}" ||
+    fail "Could not download ${DMG_NAME} from ${base} (a new release's build takes a while; try again later)."
+  curl -fsSL "${base}/${DMG_NAME}.sha256" -o "${TEMP_DIR}/${DMG_NAME}.sha256" ||
+    fail "Could not download ${DMG_NAME}.sha256 from ${base}."
+
+  want="$(awk 'NR == 1 { print $1 }' "${TEMP_DIR}/${DMG_NAME}.sha256")"
+  [[ "$want" =~ ^[0-9a-f]{64}$ ]] || fail "${DMG_NAME}.sha256 holds no SHA-256."
+  have="$(shasum -a 256 "${TEMP_DIR}/${DMG_NAME}" | awk '{ print $1 }')"
+  [[ "$have" == "$want" ]] ||
+    fail "${DMG_NAME} doesn't match its checksum (got ${have}, expected ${want}): the download is damaged; nothing was installed."
+
+  mkdir -p "$MOUNT_DIR"
+  hdiutil attach "${TEMP_DIR}/${DMG_NAME}" -nobrowse -readonly -noautoopen -mountpoint "$MOUNT_DIR" -quiet ||
+    fail "Could not open ${DMG_NAME}."
+  MOUNTED=1
+  [[ -d "${MOUNT_DIR}/MacParakeet.app" ]] || fail "The release disk image does not contain MacParakeet.app."
+  is_version "${MOUNT_DIR}/MacParakeet.app" ||
+    fail "MacParakeet.app in ${DMG_NAME} isn't a complete, validly signed MacParakeet ${VERSION}."
+  ditto "${MOUNT_DIR}/MacParakeet.app" "$1" || fail "Could not copy MacParakeet.app out of ${DMG_NAME}."
+  if hdiutil detach "$MOUNT_DIR" -quiet 2>/dev/null; then
+    MOUNTED=0
+  fi
+}
+
+as_admin() {
+  if ((NEEDS_ADMIN)); then
+    sudo "$@"
+  else
+    "$@"
+  fi
+}
+
+# replace_app <app>: moves the checked <app> in beside the installed one, then two renames, so a
+# running MacParakeet keeps running on the version it started with until it restarts.
+NEEDS_ADMIN=0
+replace_app() {
+  if [[ ! -w "$APPLICATIONS_DIR" ]]; then
+    [[ "$MODE" == install ]] ||
+      fail "Can't write to ${APPLICATIONS_DIR}; update with the installer instead: curl -fsSL https://raw.githubusercontent.com/${REPO}/main/install.sh | bash"
+    echo "Administrator access is required to install MacParakeet in ${APPLICATIONS_DIR}."
+    NEEDS_ADMIN=1
+  fi
+  as_admin rm -rf "${APP_PATH}.new" "${APP_PATH}.old"
+  as_admin mv "$1" "${APP_PATH}.new" || fail "Could not move MacParakeet.app into ${APPLICATIONS_DIR}."
+  if [[ -e "$APP_PATH" ]]; then
+    as_admin mv "$APP_PATH" "${APP_PATH}.old"
+  fi
+  as_admin mv "${APP_PATH}.new" "$APP_PATH"
+  as_admin rm -rf "${APP_PATH}.old"
+  codesign --verify --deep --strict "$APP_PATH" 2>/dev/null ||
+    fail "${APP_PATH} isn't validly signed after the move."
+  echo "Installed MacParakeet ${VERSION} at ${APP_PATH}."
+}
+
+VERSION="${MACPARAKEET_VERSION:-}"
+if [[ -z "$VERSION" ]]; then
+  read_release || fail "Could not read the latest MacParakeet release from ${RELEASE_URL}."
+  TAG="$(plutil -extract tag_name raw -o - "${TEMP_DIR}/release.json" 2>/dev/null)" || TAG=""
+  VERSION="${TAG#v}"
+  [[ "$VERSION" =~ $VERSION_PATTERN ]] || fail "Could not resolve the latest MacParakeet release version."
 fi
+VERSION="${VERSION#v}"
+[[ "$VERSION" =~ $VERSION_PATTERN ]] || fail "\"${VERSION}\" isn't a MacParakeet release version."
+
+case "$MODE" in
+  stage)
+    STAGED="${STAGE_DIR}/${VERSION}"
+    if is_version "${STAGED}/MacParakeet.app"; then
+      echo "MacParakeet ${VERSION} is downloaded already."
+    else
+      mkdir -p "$STAGE_DIR" || fail "Could not create ${STAGE_DIR}."
+      PARTIAL_DIR="$(mktemp -d "${STAGE_DIR}/.partial.XXXXXX")" || fail "Could not create a folder in ${STAGE_DIR}."
+      download "${PARTIAL_DIR}/MacParakeet.app"
+      rm -rf "$STAGED"
+      mv "$PARTIAL_DIR" "$STAGED" || fail "Could not move the download into ${STAGED}."
+      PARTIAL_DIR=""
+      echo "Downloaded MacParakeet ${VERSION} to ${STAGED}."
+    fi
+    # Only one download is kept: older ones, and any a stopped run left half done, are removed.
+    for other in "$STAGE_DIR"/* "$STAGE_DIR"/.partial.*; do
+      if [[ "$other" != "$STAGED" && -d "$other" ]]; then
+        rm -rf "$other"
+      fi
+    done
+    exit 0
+    ;;
+  swap)
+    STAGED="${STAGE_DIR}/${VERSION}/MacParakeet.app"
+    is_version "$STAGED" || fail "${STAGED} isn't a complete, validly signed MacParakeet ${VERSION}; download it again."
+    replace_app "$STAGED"
+    rm -rf "${STAGE_DIR:?}/${VERSION}"
+    exit 0
+    ;;
+esac
 
 INSTALL_APP=0
 if [[ ! -d "$APP_PATH" ]]; then
-  echo "MacParakeet is not installed. Installing ${LATEST_VERSION}."
+  echo "MacParakeet is not installed. Installing ${VERSION}."
   INSTALL_APP=1
 else
-  if ! INSTALLED_VERSION="$(defaults read "${APP_PATH}/Contents/Info" CFBundleShortVersionString 2>/dev/null)"; then
-    echo "Could not read the installed MacParakeet version." >&2
-    exit 1
+  if ! INSTALLED_VERSION="$(info_value "$APP_PATH" CFBundleShortVersionString)"; then
+    fail "Could not read the installed MacParakeet version."
   fi
-  if [[ ! "$INSTALLED_VERSION" =~ ^[0-9]+(\.[0-9]+)*$ ]]; then
-    echo "The installed MacParakeet version is not a dotted numeric version: ${INSTALLED_VERSION}" >&2
-    exit 1
+  if [[ ! "$INSTALLED_VERSION" =~ $VERSION_PATTERN ]]; then
+    fail "The installed MacParakeet version is not a dotted numeric version: ${INSTALLED_VERSION}"
   fi
-  if version_greater_than "$LATEST_VERSION" "$INSTALLED_VERSION"; then
-    echo "Updating MacParakeet from ${INSTALLED_VERSION} to ${LATEST_VERSION}."
+  if version_greater_than "$VERSION" "$INSTALLED_VERSION"; then
+    echo "Updating MacParakeet from ${INSTALLED_VERSION} to ${VERSION}."
     INSTALL_APP=1
   else
     echo "MacParakeet ${INSTALLED_VERSION} is current or newer; skipping app installation."
@@ -66,45 +240,13 @@ else
 fi
 
 if ((INSTALL_APP)); then
-  TEMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/macparakeet-install.XXXXXX")"
-  DMG_PATH="${TEMP_DIR}/MacParakeet.dmg"
-  MOUNT_DIR="${TEMP_DIR}/mount"
-  MOUNTED=0
-  cleanup() {
-    if ((MOUNTED)); then
-      hdiutil detach "$MOUNT_DIR" -quiet || true
-    fi
-    rm -rf "$TEMP_DIR"
-  }
-  trap cleanup EXIT
-
-  mkdir -p "$MOUNT_DIR"
-  echo "Downloading MacParakeet.dmg."
-  curl -fsSL "https://github.com/${REPO}/releases/latest/download/MacParakeet.dmg" -o "$DMG_PATH"
-  hdiutil attach "$DMG_PATH" -nobrowse -readonly -mountpoint "$MOUNT_DIR" -quiet
-  MOUNTED=1
-
-  SOURCE_APP="${MOUNT_DIR}/MacParakeet.app"
-  if [[ ! -d "$SOURCE_APP" || ! -x "${SOURCE_APP}/Contents/MacOS/macparakeet-cli" ]]; then
-    echo "The release disk image does not contain a complete MacParakeet app." >&2
-    exit 1
-  fi
-
-  if [[ -w "$APPLICATIONS_DIR" ]]; then
-    rm -rf "$APP_PATH"
-    ditto "$SOURCE_APP" "$APP_PATH"
-  else
-    echo "Administrator access is required to install MacParakeet in /Applications."
-    sudo rm -rf "$APP_PATH"
-    sudo ditto "$SOURCE_APP" "$APP_PATH"
-  fi
-  echo "Installed MacParakeet ${LATEST_VERSION} at ${APP_PATH}."
+  download "${TEMP_DIR}/MacParakeet.app"
+  replace_app "${TEMP_DIR}/MacParakeet.app"
 fi
 
 mkdir -p "$BIN_DIR"
 if [[ -e "$CLI_LINK" && ! -L "$CLI_LINK" ]]; then
-  echo "Cannot configure the CLI: ${CLI_LINK} exists and is not a symlink." >&2
-  exit 1
+  fail "Cannot configure the CLI: ${CLI_LINK} exists and is not a symlink."
 fi
 ln -sfn "$CLI_PATH" "$CLI_LINK"
 echo "Configured ${CLI_LINK} -> ${CLI_PATH}."

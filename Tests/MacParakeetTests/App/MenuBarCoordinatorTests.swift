@@ -1,6 +1,7 @@
 import AppKit
 import XCTest
 @testable import MacParakeet
+import MacParakeetCore
 
 @MainActor
 final class MenuBarCoordinatorTests: XCTestCase {
@@ -50,5 +51,20 @@ final class MenuBarCoordinatorTests: XCTestCase {
 
         XCTAssertFalse(presentation.openLiveMeetingPanelHidden)
         XCTAssertFalse(presentation.openLiveMeetingPanelEnabled)
+    }
+
+    func testUpdateMenuShowsTheReadyVersionAndRestartToUpdate() {
+        XCTAssertEqual(
+            MenuBarCoordinator.updateMenuPresentation(nil),
+            .init(hidden: true, noticeTitle: "", restartHidden: true)
+        )
+        XCTAssertEqual(
+            MenuBarCoordinator.updateMenuPresentation(UpdateNotice(text: "MacParakeet 1.2.3 is ready", canRestart: true)),
+            .init(hidden: false, noticeTitle: "MacParakeet 1.2.3 is ready", restartHidden: false)
+        )
+        XCTAssertEqual(
+            MenuBarCoordinator.updateMenuPresentation(UpdateNotice(text: "Checking for updates…", canRestart: false)),
+            .init(hidden: false, noticeTitle: "Checking for updates…", restartHidden: true)
+        )
     }
 }

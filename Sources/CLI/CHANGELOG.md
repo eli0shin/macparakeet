@@ -89,6 +89,21 @@ by checking exit code first: `2` = misuse, `1` = runtime, `0` = success.
 
 ## [Unreleased]
 
+### `update`
+
+- New `macparakeet-cli update` updates MacParakeet and its bundled CLI to the
+  latest GitHub release of `eli0shin/macparakeet`, the way the menu bar's
+  **Restart to update** does. It checks, downloads and verifies the release
+  unless the app already did, and swaps it in for
+  `/Applications/MacParakeet.app`. Then it asks a running MacParakeet to
+  restart on the new version through its normal Quit path. When MacParakeet
+  is current it prints `MacParakeet <version> is up to date.` and exits `0`.
+  Progress and install notes go to stderr, and the result goes to stdout.
+- Only installed releases update. Debug builds, `swift run`,
+  `scripts/dev/run_app.sh`, local bundles and development CI artifacts print
+  `Can't update: <why>`. Like any other failure, that exits `1`. There is no
+  `--json` mode. See `docs/distribution.md` "Updates".
+
 ### Dictation cancel shortcut
 
 - Transform shortcut validation now reserves the configurable hands-free dictation

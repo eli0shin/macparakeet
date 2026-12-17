@@ -25,6 +25,7 @@ final class MenuBarCoordinator: NSObject, NSMenuDelegate {
     private let onCreateTransform: () -> Void
     private let onQuit: () -> Void
     private let onShowAboutPanel: () -> Void
+    private let onRestartToUpdate: () -> Void
 
     private var statusItem: NSStatusItem?
     private var newTranscriptionMenuItem: NSMenuItem?
@@ -39,6 +40,9 @@ final class MenuBarCoordinator: NSObject, NSMenuDelegate {
     private var transcribeFileMenuItems: [NSMenuItem] = []
     private var transcribeYouTubeMenuItems: [NSMenuItem] = []
     private var hotkeyMenuItem: NSMenuItem?
+    private var updateSeparatorItem: NSMenuItem?
+    private var updateNoticeItem: NSMenuItem?
+    private var restartToUpdateItem: NSMenuItem?
     /// "Cohere Language ▸" submenu — only shown while Cohere is the active engine
     /// (Cohere has no auto-detect, so the language must be chosen).
     private var cohereLanguageMenuItem: NSMenuItem?
@@ -70,7 +74,8 @@ final class MenuBarCoordinator: NSObject, NSMenuDelegate {
         onOpenLiveMeetingPanel: @escaping () -> Void,
         onCreateTransform: @escaping () -> Void,
         onQuit: @escaping () -> Void,
-        onShowAboutPanel: @escaping () -> Void
+        onShowAboutPanel: @escaping () -> Void,
+        onRestartToUpdate: @escaping () -> Void
     ) {
         self.transcriptionViewModel = transcriptionViewModel
         self.youtubeInputController = youtubeInputController
@@ -92,6 +97,7 @@ final class MenuBarCoordinator: NSObject, NSMenuDelegate {
         self.onCreateTransform = onCreateTransform
         self.onQuit = onQuit
         self.onShowAboutPanel = onShowAboutPanel
+        self.onRestartToUpdate = onRestartToUpdate
     }
 
     private static var appDisplayName: String {
@@ -473,6 +479,21 @@ final class MenuBarCoordinator: NSObject, NSMenuDelegate {
         settingsItem.target = self
         menu.addItem(settingsItem)
 
+        // Updates (docs/distribution.md "Updates"): hidden until a release is ready or under way.
+        let updateSeparator = NSMenuItem.separator()
+        updateSeparator.isHidden = true
+        menu.addItem(updateSeparator)
+        updateSeparatorItem = updateSeparator
+        let updateNotice = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+        updateNotice.isEnabled = false
+        updateNotice.isHidden = true
+        menu.addItem(updateNotice)
+        updateNoticeItem = updateNotice
+        let restartToUpdate = makeMenuItem(title: "Restart to update", action: #selector(restartToUpdateFromMenu), key: "")
+        restartToUpdate.isHidden = true
+        menu.addItem(restartToUpdate)
+        restartToUpdateItem = restartToUpdate
+
         menu.addItem(NSMenuItem.separator())
 
         let quitItem = NSMenuItem(
@@ -488,6 +509,28 @@ final class MenuBarCoordinator: NSObject, NSMenuDelegate {
 
     func refreshHotkeyTitle() {
         hotkeyMenuItem?.title = hotkeyMenuTitleProvider()
+    }
+
+    struct UpdateMenuPresentation: Equatable {
+        let hidden: Bool
+        let noticeTitle: String
+        let restartHidden: Bool
+    }
+
+    static func updateMenuPresentation(_ notice: UpdateNotice?) -> UpdateMenuPresentation {
+        guard let notice else {
+            return UpdateMenuPresentation(hidden: true, noticeTitle: "", restartHidden: true)
+        }
+        return UpdateMenuPresentation(hidden: false, noticeTitle: notice.text, restartHidden: !notice.canRestart)
+    }
+
+    /// Shows what the update controller says: "MacParakeet <version> is ready" and Restart to update
+    func applyUpdateNotice(_ notice: UpdateNotice?) {
+        let presentation = Self.updateMenuPresentation(notice)
+        updateSeparatorItem?.isHidden = presentation.hidden
+        updateNoticeItem?.isHidden = presentation.hidden
+        updateNoticeItem?.title = presentation.noticeTitle
+        restartToUpdateItem?.isHidden = presentation.restartHidden
     }
 
     /// Show the Cohere-language submenu only while Cohere is the active engine,
@@ -604,6 +647,10 @@ final class MenuBarCoordinator: NSObject, NSMenuDelegate {
 
     @objc private func quitApp() {
         onQuit()
+    }
+
+    @objc private func restartToUpdateFromMenu() {
+        onRestartToUpdate()
     }
 
     private func navigate(to item: SidebarItem) {

@@ -25,6 +25,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var meetingQuitTask: Task<Void, Never>?
     private var speechPreWarmTask: Task<Void, Never>?
     private var instantDictationPreferenceTask: Task<Void, Never>?
+    /// Background update checks and Restart to update (docs/distribution.md "Updates")
+    private let updateController = UpdateController.forRunningBuild()
+    private var restartToUpdateObserver: NSObjectProtocol?
     #if DEBUG
     private var debugDictationPreviewQA: DebugDictationPreviewQA?
     #endif
@@ -268,6 +271,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         },
         onShowAboutPanel: { [weak self] in
             self?.showAboutPanel()
+        },
+        onRestartToUpdate: { [weak self] in
+            self?.restartToUpdate()
         }
     )
 
@@ -343,6 +349,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         startEnvironmentSetup()
         menuBarCoordinator.setupMainMenu()
         menuBarCoordinator.setupMenuBar()
+        startUpdates()
         settingsObserverCoordinator.startObserving()
         windowCoordinator.applyActivationPolicyFromSettings()
 
@@ -363,6 +370,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        updateController.relaunchIfRequested()
         dictationFlowCoordinator?.releaseMediaPauseForTermination()
         dictationFlowCoordinator?.hideIdlePill()
         // Tear down the floating meeting pill so it can't outlive the app as a
@@ -412,7 +420,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return .terminateCancel
         }
 
-        return presentActiveMeetingQuitAlert()
+        let reply = presentActiveMeetingQuitAlert()
+        if reply == .terminateCancel && meetingQuitTask == nil {
+            // The user kept MacParakeet open: a restart to update waits until they ask again.
+            updateController.quitCancelled()
+        }
+        return reply
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows _: Bool) -> Bool {
@@ -1044,6 +1057,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func quitApp() {
         NSApp.terminate(nil)
+    }
+
+    // MARK: - Updates
+
+    private func startUpdates() {
+        updateController.onNoticeChange = { [weak self] notice in
+            self?.menuBarCoordinator.applyUpdateNotice(notice)
+        }
+        updateController.requestQuit = { [weak self] in
+            self?.quitApp()
+        }
+        guard updateController.unavailableReason == nil else { return }
+        // `macparakeet-cli update` swaps a release in, then asks a running MacParakeet to restart on it.
+        restartToUpdateObserver = DistributedNotificationCenter.default().addObserver(
+            forName: .macParakeetRestartToUpdate,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.updateController.restartOnInstalledUpdate()
+            }
+        }
+        updateController.start()
+    }
+
+    private func restartToUpdate() {
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            if case .restart = await self.updateController.prepareRestart() {
+                self.updateController.restart()
+            }
+        }
     }
 }
 

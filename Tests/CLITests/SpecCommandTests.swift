@@ -129,6 +129,7 @@ final class SpecCommandTests: XCTestCase {
                 "transcribe",
                 "transcript",
                 "transforms",
+                "update",
                 "vocab",
             ],
             "The spec catalog is a curated agent-facing surface; update this expectation when that surface changes."
