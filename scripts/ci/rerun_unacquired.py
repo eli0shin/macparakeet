@@ -85,13 +85,22 @@ def plan(run, jobs, annotations, newest_run_id):
     return Plan("rerun-failed", "the run's failed jobs, none of which had started", unacquired)
 
 
-def newest(runs, run):
-    """The newest run that wasn't skipped, newest first, or `run` when every newer one was.
+def newest(runs, run, has_jobs):
+    """The newest of `runs` (newest first) newer than `run` that did anything, else `run`.
 
     Every CI completion starts a Publish GitHub Release run on main, and all but a successful
-    push's skip their job, so only a run that wasn't skipped counts as newer.
+    push's skip their job. One that waits in the release's concurrency group is cancelled before
+    it has a job when another arrives. Neither plans or publishes anything, so neither is newer.
     """
-    return next((r["id"] for r in runs if r.get("conclusion") != "skipped"), run["id"])
+    for r in runs:
+        if r["id"] == run["id"]:
+            break
+        if r.get("conclusion") == "skipped":
+            continue
+        if r.get("conclusion") == "cancelled" and not has_jobs(r["id"]):
+            continue
+        return r["id"]
+    return run["id"]
 
 
 class GitHub:
@@ -125,7 +134,10 @@ class GitHub:
             "GET",
             f"actions/workflows/{run['workflow_id']}/runs?branch={branch}&event={run['event']}&per_page=100",
         )["workflow_runs"]
-        return newest(runs, run)
+        return newest(runs, run, self.has_jobs)
+
+    def has_jobs(self, run_id):
+        return self.call("GET", f"actions/runs/{run_id}/jobs?per_page=1")["total_count"] > 0
 
     def rerun_failed(self, run_id):
         self.call("POST", f"actions/runs/{run_id}/rerun-failed-jobs")

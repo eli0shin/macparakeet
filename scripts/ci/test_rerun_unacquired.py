@@ -33,25 +33,52 @@ class Fixtures(unittest.TestCase):
                 self.assertIn(f["expect"]["reason"], p.reason)
 
 
+def no_jobs_asked(run_id):
+    raise AssertionError(f"asked for run {run_id}'s jobs")
+
+
 class NewestRun(unittest.TestCase):
     def setUp(self):
         self.run = {"id": 50, "head_branch": "main", "event": "workflow_run", "workflow_id": 7}
 
+    def newest(self, runs, has_jobs=no_jobs_asked):
+        return rerun.newest(runs, self.run, has_jobs)
+
     def test_skipped_release_runs_are_not_newer(self):
         runs = [{"id": 53, "conclusion": "skipped"}, {"id": 52, "conclusion": "skipped"},
                 {"id": 50, "conclusion": "failure"}]
-        self.assertEqual(rerun.newest(runs, self.run), 50)
+        self.assertEqual(self.newest(runs), 50)
 
     def test_a_newer_release_that_ran_or_is_running_is_newer(self):
         for conclusion in ("success", "failure", None):
             with self.subTest(conclusion):
                 runs = [{"id": 53, "conclusion": "skipped"}, {"id": 52, "conclusion": conclusion},
                         {"id": 50, "conclusion": "failure"}]
-                self.assertEqual(rerun.newest(runs, self.run), 52)
+                self.assertEqual(self.newest(runs), 52)
+
+    def test_a_release_cancelled_while_it_waited_is_not_newer(self):
+        # Real: release run 34539992402 waited behind 34539949530 in the release's concurrency
+        # group and was cancelled, with no jobs, when 34540829020 arrived.
+        run = {**self.run, "id": 34539949530}
+        runs = [{"id": 34540829020, "conclusion": "skipped"},
+                {"id": 34539992402, "conclusion": "cancelled"},
+                {"id": 34539949530, "conclusion": "failure"}]
+        asked = []
+        newest_id = rerun.newest(runs, run, lambda run_id: asked.append(run_id) or False)
+        self.assertEqual((newest_id, asked), (34539949530, [34539992402]))
+
+    def test_a_newer_run_cancelled_after_its_jobs_existed_is_newer(self):
+        runs = [{"id": 52, "conclusion": "cancelled"}, {"id": 50, "conclusion": "failure"}]
+        self.assertEqual(self.newest(runs, has_jobs=lambda run_id: True), 52)
+
+    def test_runs_older_than_the_run_are_not_looked_at(self):
+        runs = [{"id": 51, "conclusion": "skipped"}, {"id": 50, "conclusion": "failure"},
+                {"id": 49, "conclusion": "cancelled"}]
+        self.assertEqual(self.newest(runs), 50)
 
     def test_only_skipped_runs_leave_the_run_newest(self):
         runs = [{"id": 51 + i, "conclusion": "skipped"} for i in range(100)]
-        self.assertEqual(rerun.newest(runs, self.run), 50)
+        self.assertEqual(self.newest(runs), 50)
 
     def test_github_asks_for_the_runs_of_the_workflow_on_the_branch_for_the_event(self):
         paths = []
@@ -59,15 +86,18 @@ class NewestRun(unittest.TestCase):
         class Recording(rerun.GitHub):
             def call(self, method, path):
                 paths.append((method, path))
-                return {"workflow_runs": [{"id": 51, "conclusion": "skipped"},
+                if path.startswith("actions/runs/"):
+                    return {"total_count": 0, "jobs": []}
+                return {"workflow_runs": [{"id": 52, "conclusion": "cancelled"},
+                                          {"id": 51, "conclusion": "skipped"},
                                           {"id": 50, "conclusion": "failure"}]}
 
         newest_id = Recording("owner/repo").newest_run_id({**self.run, "head_branch": "a/b"})
         self.assertEqual(newest_id, 50)
-        self.assertEqual(
-            paths,
-            [("GET", "actions/workflows/7/runs?branch=a%2Fb&event=workflow_run&per_page=100")],
-        )
+        self.assertEqual(paths, [
+            ("GET", "actions/workflows/7/runs?branch=a%2Fb&event=workflow_run&per_page=100"),
+            ("GET", "actions/runs/52/jobs?per_page=1"),
+        ])
 
 
 class FakeGitHub:

@@ -103,8 +103,10 @@ on PRs and `main` alike:
 - **A skipped run isn't newer.** This is the one rule Horde doesn't have. Every CI completion,
   a PR's included, starts a Publish GitHub Release run that GitHub records on `main`, and all but
   a successful `main` push's skip their job. On 2026-12-17 one arrived about every 35 minutes, so
-  taking the newest of them would leave a stuck release un-re-run almost every time. Only a
-  release run that wasn't skipped, one that plans and publishes a newer commit, counts as newer.
+  taking the newest of them would leave a stuck release un-re-run almost every time. A release
+  run that waits in the release's concurrency group is cancelled before it has a job when
+  another arrives (run 34539992402 on 2026-09-10), so a run cancelled with no jobs isn't newer
+  either. Only a run that had a job, one that could plan and publish a newer commit, counts.
   Horde's release jobs run inside its `version` workflow, which only a push starts, so it never
   meets this.
 - **It waits for its own attempt.** GitHub may not start this workflow again for an attempt that
