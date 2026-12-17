@@ -227,8 +227,13 @@ MACPARAKEET_BUILD_SOURCE="$BUILD_SOURCE" \
 nohup open "$APP_BUNDLE" --env MACPARAKEET_GIT_COMMIT="$GIT_COMMIT" \
   --env MACPARAKEET_BUILD_DATE_UTC="$BUILD_DATE_UTC" \
   --env MACPARAKEET_BUILD_SOURCE="$BUILD_SOURCE" >"$LOG_FILE" 2>&1 &
+LAUNCHER_PID=$!
 
 sleep 2
+# Reap the launcher so it never outlives this script. `open` returns once
+# LaunchServices starts the app, so this only waits on a slow launch; its
+# failures stay in $LOG_FILE as before.
+wait "$LAUNCHER_PID" || true
 PID="$(pgrep -f "MacParakeet-Dev.app/Contents/MacOS/MacParakeet" | head -n 1 || true)"
 INSTALLED_PID="$(pgrep -f "/Applications/MacParakeet.app/Contents/MacOS/MacParakeet" | head -n 1 || true)"
 

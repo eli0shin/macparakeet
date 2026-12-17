@@ -1,5 +1,5 @@
 ---
-Assigned-To:
+Assigned-To: macparakeet@076-stabilize-dev-echo-assets-test-temp-directory-cleanup
 Tags:
   - ready-for-agent
   - ci-reliability
