@@ -54,3 +54,7 @@ Follow Horde's implementation; do not design a different retry mechanism.
 - [ ] The docs that describe CI and releases describe the runner and the
       re-run.
 - [ ] This PR's own CI gets a macOS runner and passes.
+
+## Resolution
+
+PR #90 squash-merged as `26b0cc11` from head `21093687b352bb6a3651f611b9b3c35dba63e15e` on Eli's instruction, without waiting for CI: the Swift job never got a macOS runner on that head (preflight passed), and the orchestrator ran no independent review; the worker's own reviews approved it. On `xcode-27`, an earlier head's CI got through the full debug build of the app, CLI and tests; the full test suite, CLI smoke, installer checks, signing and notarization had not run there at merge time and first run on `main` and the release after it. Deliberate differences from Horde's re-run rule: a newer release run that was skipped, or cancelled before it had a job, does not count as newer. Per Eli, docs name no runner, Xcode or SDK version.

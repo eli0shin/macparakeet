@@ -87,4 +87,4 @@ They use GitHub releases for publishing and polling updates."
 - `075`: app and CLI update themselves from GitHub releases. Done, PR #87, `9a7e7224`.
 - `076`: stabilize the flaky `DevEchoAssetsTests` temp directory cleanup (flaky on `main`, reported by the `075` worker). Done, PR #89, `7efcab8c`.
 - `077`: stabilize the flaky packaged launch smoke resource-bundle failure test (flaky on `main`, reported by the `075` worker). Done, PR #88, `41c226bc`.
-- `078`: CI and release use Horde's macOS runner and re-run unacquired jobs.
+- `078`: CI and release use Horde's macOS runner and re-run unacquired jobs. Done, PR #90, `26b0cc11`.
