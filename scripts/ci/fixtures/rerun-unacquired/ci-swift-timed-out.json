@@ -1,0 +1,285 @@
+{
+  "note": "Built from CI run 35372545772: the Swift job ran past its timeout and was cancelled (made up annotation). Nothing is re-run.",
+  "run": {
+    "conclusion": "failure",
+    "event": "pull_request",
+    "head_branch": "isolate-background-prompt-generation",
+    "html_url": "https://github.com/eli0shin/macparakeet/actions/runs/35372545772",
+    "id": 35372545772,
+    "name": "CI",
+    "run_attempt": 1,
+    "run_number": 321,
+    "status": "completed",
+    "workflow_id": 350385978
+  },
+  "jobs": {
+    "total_count": 3,
+    "jobs": [
+      {
+        "id": 105689657224,
+        "run_id": 35372545772,
+        "workflow_name": "CI",
+        "head_branch": "isolate-background-prompt-generation",
+        "run_url": "https://api.github.com/repos/eli0shin/macparakeet/actions/runs/35372545772",
+        "run_attempt": 1,
+        "node_id": "CR_kwDOUNpJ1c8AAAAYm5gviA",
+        "head_sha": "28ae80698be08411690eebcd790452d0062424b7",
+        "url": "https://api.github.com/repos/eli0shin/macparakeet/actions/jobs/105689657224",
+        "html_url": "https://github.com/eli0shin/macparakeet/actions/runs/35372545772/job/105689657224",
+        "status": "completed",
+        "conclusion": "success",
+        "created_at": "2026-09-18T17:08:13Z",
+        "started_at": "2026-09-18T17:08:15Z",
+        "completed_at": "2026-09-18T17:08:29Z",
+        "name": "Preflight Checks and Change Classification",
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1,
+            "started_at": "2026-09-18T17:08:16Z",
+            "completed_at": "2026-09-18T17:08:16Z"
+          },
+          {
+            "name": "Run actions/checkout@v6",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 2,
+            "started_at": "2026-09-18T17:08:16Z",
+            "completed_at": "2026-09-18T17:08:20Z"
+          },
+          {
+            "name": "Check CI scripts",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 3,
+            "started_at": "2026-09-18T17:08:20Z",
+            "completed_at": "2026-09-18T17:08:26Z"
+          },
+          {
+            "name": "Check Subsystem README References",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 4,
+            "started_at": "2026-09-18T17:08:26Z",
+            "completed_at": "2026-09-18T17:08:26Z"
+          },
+          {
+            "name": "Check Installer",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 5,
+            "started_at": "2026-09-18T17:08:26Z",
+            "completed_at": "2026-09-18T17:08:27Z"
+          },
+          {
+            "name": "Classify changes",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 6,
+            "started_at": "2026-09-18T17:08:27Z",
+            "completed_at": "2026-09-18T17:08:27Z"
+          },
+          {
+            "name": "Post Run actions/checkout@v6",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 12,
+            "started_at": "2026-09-18T17:08:27Z",
+            "completed_at": "2026-09-18T17:08:27Z"
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 13,
+            "started_at": "2026-09-18T17:08:27Z",
+            "completed_at": "2026-09-18T17:08:27Z"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/eli0shin/macparakeet/check-runs/105689657224",
+        "labels": [
+          "ubuntu-latest"
+        ],
+        "runner_id": 1000005722,
+        "runner_name": "GitHub Actions 1000005722",
+        "runner_group_id": 0,
+        "runner_group_name": "GitHub Actions"
+      },
+      {
+        "id": 105689742116,
+        "run_id": 35372545772,
+        "workflow_name": "CI",
+        "head_branch": "isolate-background-prompt-generation",
+        "run_url": "https://api.github.com/repos/eli0shin/macparakeet/actions/runs/35372545772",
+        "run_attempt": 1,
+        "node_id": "CR_kwDOUNpJ1c8AAAAYm5l7JA",
+        "head_sha": "28ae80698be08411690eebcd790452d0062424b7",
+        "url": "https://api.github.com/repos/eli0shin/macparakeet/actions/jobs/105689742116",
+        "html_url": "https://github.com/eli0shin/macparakeet/actions/runs/35372545772/job/105689742116",
+        "status": "completed",
+        "conclusion": "cancelled",
+        "created_at": "2026-09-18T17:08:29Z",
+        "started_at": "2026-09-18T17:08:37Z",
+        "completed_at": "2026-09-18T17:11:48Z",
+        "name": "Swift 6 Build, Tests, and CLI Smoke",
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1,
+            "started_at": "2026-09-18T17:08:38Z",
+            "completed_at": "2026-09-18T17:08:39Z"
+          },
+          {
+            "name": "Run actions/checkout@v6",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 2,
+            "started_at": "2026-09-18T17:08:39Z",
+            "completed_at": "2026-09-18T17:08:43Z"
+          },
+          {
+            "name": "Set Up Debug Toolchain and Build Cache",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 3,
+            "started_at": "2026-09-18T17:08:43Z",
+            "completed_at": "2026-09-18T17:09:16Z"
+          },
+          {
+            "name": "Verify Restored SwiftPM Build Behavior",
+            "status": "completed",
+            "conclusion": "skipped",
+            "number": 4,
+            "started_at": "2026-09-18T17:09:16Z",
+            "completed_at": "2026-09-18T17:09:16Z"
+          },
+          {
+            "name": "Build app, CLI, and tests with concurrency diagnostics",
+            "status": "completed",
+            "conclusion": "failure",
+            "number": 5,
+            "started_at": "2026-09-18T17:09:16Z",
+            "completed_at": "2026-09-18T17:11:43Z"
+          },
+          {
+            "name": "All tests (class-grouped XCTest and native Swift Testing)",
+            "status": "completed",
+            "conclusion": "skipped",
+            "number": 6,
+            "started_at": "2026-09-18T17:11:43Z",
+            "completed_at": "2026-09-18T17:11:43Z"
+          },
+          {
+            "name": "CLI Contract Smoke",
+            "status": "completed",
+            "conclusion": "skipped",
+            "number": 7,
+            "started_at": "2026-09-18T17:11:43Z",
+            "completed_at": "2026-09-18T17:11:43Z"
+          },
+          {
+            "name": "Swift Format Lint (informational)",
+            "status": "completed",
+            "conclusion": "skipped",
+            "number": 8,
+            "started_at": "2026-09-18T17:11:43Z",
+            "completed_at": "2026-09-18T17:11:43Z"
+          },
+          {
+            "name": "Upload debug logs and test counts",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 9,
+            "started_at": "2026-09-18T17:11:43Z",
+            "completed_at": "2026-09-18T17:11:44Z"
+          },
+          {
+            "name": "Post Set Up Debug Toolchain and Build Cache",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 17,
+            "started_at": "2026-09-18T17:11:44Z",
+            "completed_at": "2026-09-18T17:11:44Z"
+          },
+          {
+            "name": "Post Run actions/checkout@v6",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 18,
+            "started_at": "2026-09-18T17:11:44Z",
+            "completed_at": "2026-09-18T17:11:45Z"
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 19,
+            "started_at": "2026-09-18T17:11:45Z",
+            "completed_at": "2026-09-18T17:11:47Z"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/eli0shin/macparakeet/check-runs/105689742116",
+        "labels": [
+          "macos-26"
+        ],
+        "runner_id": 1000005723,
+        "runner_name": "GitHub Actions 1000005723",
+        "runner_group_id": 0,
+        "runner_group_name": "GitHub Actions"
+      },
+      {
+        "id": 105690785224,
+        "run_id": 35372545772,
+        "workflow_name": "CI",
+        "head_branch": "isolate-background-prompt-generation",
+        "run_url": "https://api.github.com/repos/eli0shin/macparakeet/actions/runs/35372545772",
+        "run_attempt": 1,
+        "node_id": "CR_kwDOUNpJ1c8AAAAYm6llyA",
+        "head_sha": "28ae80698be08411690eebcd790452d0062424b7",
+        "url": "https://api.github.com/repos/eli0shin/macparakeet/actions/jobs/105690785224",
+        "html_url": "https://github.com/eli0shin/macparakeet/actions/runs/35372545772/job/105690785224",
+        "status": "completed",
+        "conclusion": "skipped",
+        "created_at": "2026-09-18T17:11:49Z",
+        "started_at": "2026-09-18T17:11:49Z",
+        "completed_at": "2026-09-18T17:11:49Z",
+        "name": "Build Signed and Notarized Test DMG",
+        "steps": [],
+        "check_run_url": "https://api.github.com/repos/eli0shin/macparakeet/check-runs/105690785224",
+        "labels": [
+          "macos-26"
+        ],
+        "runner_id": null,
+        "runner_name": null,
+        "runner_group_id": null,
+        "runner_group_name": null
+      }
+    ]
+  },
+  "annotations": {
+    "105689742116": [
+      {
+        "path": ".github",
+        "blob_href": "https://github.com/eli0shin/macparakeet/blob/9a7e7224945d4d2142887b7ab109493fcd2a35d6/.github",
+        "start_line": 1,
+        "start_column": null,
+        "end_line": 1,
+        "end_column": null,
+        "annotation_level": "failure",
+        "title": "",
+        "message": "The job has exceeded the maximum execution time of 20m0s",
+        "raw_details": ""
+      }
+    ]
+  },
+  "newest_run_id": 35372545772,
+  "expect": {
+    "action": "none",
+    "jobs": [],
+    "reason": "no job"
+  }
+}

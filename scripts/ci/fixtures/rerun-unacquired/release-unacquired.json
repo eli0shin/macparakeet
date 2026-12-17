@@ -1,0 +1,83 @@
+{
+  "note": "Built from Publish GitHub Release run 50060512966: its release job never got a runner (that run skipped it; the job and annotation are made up from CI run 50023050885's Swift job).",
+  "run": {
+    "conclusion": "failure",
+    "event": "workflow_run",
+    "head_branch": "main",
+    "html_url": "https://github.com/eli0shin/macparakeet/actions/runs/50060512966",
+    "id": 50060512966,
+    "name": "Publish GitHub Release",
+    "run_attempt": 1,
+    "run_number": 214,
+    "status": "completed",
+    "workflow_id": 352332274
+  },
+  "jobs": {
+    "total_count": 1,
+    "jobs": [
+      {
+        "id": 154329888644,
+        "run_id": 50060512966,
+        "workflow_name": "Publish GitHub Release",
+        "head_branch": "main",
+        "run_url": "https://api.github.com/repos/eli0shin/macparakeet/actions/runs/50060512966",
+        "run_attempt": 1,
+        "node_id": "CR_kwDOUNpJ1c8AAAAj7sc3hA",
+        "head_sha": "271b2d0a8827aac2cc9a74bcca87adcf3ca6099b",
+        "url": "https://api.github.com/repos/eli0shin/macparakeet/actions/jobs/154329888644",
+        "html_url": "https://github.com/eli0shin/macparakeet/actions/runs/50060512966/job/154329888644",
+        "status": "completed",
+        "conclusion": "cancelled",
+        "created_at": "2026-12-17T13:10:15Z",
+        "started_at": "2026-12-17T13:10:15Z",
+        "completed_at": "2026-12-17T13:10:06Z",
+        "name": "Build, Sign, and Publish GitHub Release",
+        "steps": [],
+        "check_run_url": "https://api.github.com/repos/eli0shin/macparakeet/check-runs/154329888644",
+        "labels": [
+          "macos-26"
+        ],
+        "runner_id": 0,
+        "runner_name": "",
+        "runner_group_id": 0,
+        "runner_group_name": ""
+      }
+    ]
+  },
+  "annotations": {
+    "154329888644": [
+      {
+        "path": ".github",
+        "blob_href": "https://github.com/eli0shin/macparakeet/blob/9a7e7224945d4d2142887b7ab109493fcd2a35d6/.github",
+        "start_line": 1,
+        "start_column": null,
+        "end_line": 1,
+        "end_column": null,
+        "annotation_level": "failure",
+        "title": "",
+        "message": "The job was not acquired by Runner of type hosted even after multiple attempts",
+        "raw_details": ""
+      },
+      {
+        "path": ".github",
+        "blob_href": "https://github.com/eli0shin/macparakeet/blob/9a7e7224945d4d2142887b7ab109493fcd2a35d6/.github",
+        "start_line": 1,
+        "start_column": null,
+        "end_line": 1,
+        "end_column": null,
+        "annotation_level": "notice",
+        "title": "",
+        "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times.",
+        "raw_details": ""
+      }
+    ]
+  },
+  "newest_run_id": 50060512966,
+  "expect": {
+    "action": "rerun-failed",
+    "jobs": [
+      "Build, Sign, and Publish GitHub Release"
+    ],
+    "reason": "failed jobs"
+  }
+}
