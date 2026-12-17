@@ -4,6 +4,8 @@ set -euo pipefail
 DMG_PATH="${1:-dist/MacParakeet.dmg}"
 EXPECTED_TEAM_ID="${EXPECTED_TEAM_ID:-}"
 EXPECTED_AUTHORITY="${EXPECTED_AUTHORITY:-}"
+# 1 for a GitHub release, which carries install.sh for its own updates; 0 for any other build.
+EXPECT_INSTALLER="${EXPECT_INSTALLER:-0}"
 MOUNT_DIR="$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/macparakeet-signed-mount.XXXXXX")"
 MOUNTED=0
 
@@ -47,6 +49,14 @@ APP_PATH="$MOUNT_DIR/MacParakeet.app"
 
 codesign --verify --deep --strict --verbose=2 "$APP_PATH"
 verify_signature_identity "$APP_PATH" "app"
+
+BUNDLED_INSTALLER="$APP_PATH/Contents/Resources/install.sh"
+if [[ "$EXPECT_INSTALLER" == "1" ]]; then
+  cmp -s "$BUNDLED_INSTALLER" "$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/install.sh" ||
+    fail "The release app does not carry this commit's install.sh, which it updates itself with."
+elif [[ -e "$BUNDLED_INSTALLER" ]]; then
+  fail "A development build carries install.sh, so it would update itself from GitHub Releases."
+fi
 
 while IFS= read -r -d '' nested_code; do
   relative_path="${nested_code#"$APP_PATH"/}"

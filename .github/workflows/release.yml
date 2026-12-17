@@ -51,6 +51,8 @@ jobs:
         timeout-minutes: 70
         env:
           SIGNED_ARTIFACT_VERSION: ${{ steps.plan.outputs.version }}
+          # A release carries install.sh and updates itself (docs/distribution.md "Updates").
+          SIGNED_ARTIFACT_RELEASE: "1"
           DEVELOPMENT_ID_CERTIFICATE_BASE64: ${{ secrets.DEVELOPMENT_ID_CERTIFICATE_BASE64 }}
           DEVELOPMENT_ID_CERTIFICATE_PASSWORD: ${{ secrets.DEVELOPMENT_ID_CERTIFICATE_PASSWORD }}
           DEVELOPER_ID_APPLICATION_IDENTITY: ${{ secrets.DEVELOPER_ID_APPLICATION_IDENTITY }}
@@ -62,6 +64,8 @@ jobs:
           export SIGNED_ARTIFACT_BUILD_NUMBER="$(date -u +%Y%m%d%H%M%S)"
           bash scripts/ci/publish_signed_artifact.sh
           cp dist/MacParakeet-signed-notarized-ci-test.dmg dist/MacParakeet.dmg
+          # install.sh and the app's updates check the download against this before opening it.
+          (cd dist && shasum -a 256 MacParakeet.dmg > MacParakeet.dmg.sha256)
       - name: Create tag and GitHub Release
         if: steps.plan.outputs.should_release == 'true'
         env:
@@ -105,6 +109,7 @@ jobs:
           tag_pushed=1
           gh release create --repo eli0shin/macparakeet "$TAG" \
             dist/MacParakeet.dmg \
+            dist/MacParakeet.dmg.sha256 \
             --verify-tag \
             --target "$TARGET_SHA" \
             --title "MacParakeet $VERSION" \

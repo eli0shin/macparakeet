@@ -25,7 +25,7 @@ def classify(paths):
             continue
         code = True
         release |= (
-            path in {"Package.swift", "Package.resolved"}
+            path in {"Package.swift", "Package.resolved", "install.sh"}
             or p.parts[0] in {"Assets", ".github"}
             or path.startswith(("scripts/dist/", "scripts/ci/"))
             or "Resources" in p.parts
@@ -39,8 +39,9 @@ def classify(paths):
             }
             or path.startswith(("scripts/ci/", "scripts/dev/"))
         )
+        # Release builds carry install.sh for their own updates (docs/distribution.md).
         shipping |= not non_shipping and (
-            path in {"Package.swift", "Package.resolved"}
+            path in {"Package.swift", "Package.resolved", "install.sh"}
             or p.parts[0] in {"Sources", "Assets"}
             or path.startswith("scripts/dist/")
             or "Resources" in p.parts

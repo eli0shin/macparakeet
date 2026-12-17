@@ -65,6 +65,16 @@ done
 if ! [[ "$SIGNED_ARTIFACT_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || [[ "$SIGNED_ARTIFACT_VERSION" == "0.0.0" ]]; then
   fail "SIGNED_ARTIFACT_VERSION must be an explicit non-sentinel X.Y.Z version."
 fi
+# A GitHub release carries install.sh and updates itself; a development artifact doesn't.
+SIGNED_ARTIFACT_RELEASE="${SIGNED_ARTIFACT_RELEASE:-0}"
+if [[ "$SIGNED_ARTIFACT_RELEASE" != "0" && "$SIGNED_ARTIFACT_RELEASE" != "1" ]]; then
+  fail "SIGNED_ARTIFACT_RELEASE must be 0 or 1."
+fi
+if [[ "$SIGNED_ARTIFACT_RELEASE" == "1" ]]; then
+  SIGNED_ARTIFACT_BUILD_SOURCE="github-release"
+else
+  SIGNED_ARTIFACT_BUILD_SOURCE="github-actions-signed-notarized-ci-test"
+fi
 if ! [[ "$SIGNED_ARTIFACT_BUILD_NUMBER" =~ ^[0-9]{14}$ ]]; then
   fail "SIGNED_ARTIFACT_BUILD_NUMBER must be a 14-digit UTC timestamp."
 fi
@@ -109,8 +119,9 @@ xcrun notarytool history \
 cd "$ROOT_DIR"
 VERSION="$SIGNED_ARTIFACT_VERSION" \
 BUILD_NUMBER="$SIGNED_ARTIFACT_BUILD_NUMBER" \
-BUILD_SOURCE="github-actions-signed-notarized-ci-test" \
+BUILD_SOURCE="$SIGNED_ARTIFACT_BUILD_SOURCE" \
 BUILD_SYSTEM=xcodebuild \
+BUNDLE_INSTALLER="$SIGNED_ARTIFACT_RELEASE" \
 REQUIRE_MEETING_ECHO_ASSETS=1 \
   bash scripts/dist/build_app_bundle.sh
 
@@ -124,6 +135,7 @@ EXPECTED_AUTHORITY="$DEVELOPER_ID_APPLICATION_IDENTITY" \
 
 EXPECTED_TEAM_ID="$APPLE_TEAM_ID" \
 EXPECTED_AUTHORITY="$DEVELOPER_ID_APPLICATION_IDENTITY" \
+EXPECT_INSTALLER="$SIGNED_ARTIFACT_RELEASE" \
   bash scripts/ci/verify_signed_dmg.sh dist/MacParakeet.dmg
 
 mv dist/MacParakeet.dmg "$TRUSTED_DMG"

@@ -30,6 +30,8 @@ set -euo pipefail
 #   BUNDLE_YTDLP       (default: 1) bundle yt-dlp helper seed
 #   YTDLP_PATH         (default: auto-download latest) source yt-dlp binary to bundle
 #   BUNDLE_NODE        (default: 1) bundle Node runtime for yt-dlp
+#   BUNDLE_INSTALLER   (default: 0) bundle install.sh in Contents/Resources; only GitHub release
+#                      builds set it, since an app that carries it updates itself (docs/distribution.md)
 #   NODE_VERSION       (default: 24.13.1) Node version used when downloading
 #   BUNDLE_MEETING_ECHO_ASSETS (default: 1 when required or echo library/model paths are set, else 0)
 #   REQUIRE_MEETING_ECHO_ASSETS (default: 0) fail if echo assets are not bundled
@@ -415,6 +417,17 @@ if [[ "$BUNDLE_NODE" == "1" ]]; then
   rm -rf "$TMP_NODE"
 else
   echo "Skipping Node bundling (BUNDLE_NODE=0)"
+fi
+
+# Release builds update themselves with the installer they were released with
+# (docs/distribution.md "Updates"); every other build leaves it out and never updates.
+BUNDLE_INSTALLER="${BUNDLE_INSTALLER:-0}"
+if [[ "$BUNDLE_INSTALLER" == "1" ]]; then
+  install -m 0644 "$ROOT_DIR/install.sh" "$RESOURCES_DIR/install.sh"
+  echo "Bundled install.sh for updates"
+elif [[ "$BUNDLE_INSTALLER" != "0" ]]; then
+  echo "Error: BUNDLE_INSTALLER must be 0 or 1." >&2
+  exit 1
 fi
 
 . "$ROOT_DIR/scripts/dist/bundle_meeting_echo_assets.sh"
