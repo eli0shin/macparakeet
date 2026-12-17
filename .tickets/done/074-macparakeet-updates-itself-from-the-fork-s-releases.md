@@ -73,8 +73,7 @@ They use GitHub releases for publishing and polling updates."
 
 ## Not yet specified
 
-- Nothing open. This map stays open until the release carrying `075`
-  (`9a7e7224`) publishes.
+- Nothing open.
 
 ## Out of scope
 
@@ -88,3 +87,7 @@ They use GitHub releases for publishing and polling updates."
 - `076`: stabilize the flaky `DevEchoAssetsTests` temp directory cleanup (flaky on `main`, reported by the `075` worker). Done, PR #89, `7efcab8c`.
 - `077`: stabilize the flaky packaged launch smoke resource-bundle failure test (flaky on `main`, reported by the `075` worker). Done, PR #88, `41c226bc`.
 - `078`: CI and release use Horde's macOS runner and re-run unacquired jobs. Done, PR #90, `26b0cc11`.
+
+## Resolution
+
+All children are done. Release `v0.7.55` was published from `26b0cc11` on 2026-12-17 by release run `50085708732` on the `xcode-27` runner, with `MacParakeet.dmg` and `MacParakeet.dmg.sha256`; it is the first release that carries self-update. The documented `curl … | bash` install, run against an isolated home and applications folder, installed 0.7.55 with a valid signature, Gatekeeper acceptance, the bundled `install.sh`, and the CLI link. Not yet observed: an installed 0.7.55 updating itself, which needs a later release to exist.
